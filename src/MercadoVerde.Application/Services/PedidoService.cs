@@ -59,7 +59,7 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
             }
@@ -108,6 +108,10 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var destino = string.IsNullOrWhiteSpace(cliente?.Email)
+            ? "(sin email registrado)"
+            : cliente.Email.ToUpper();
+
+        return $"Comprobante para {destino} - Total: {pedido.Total:C}";
     }
 }
