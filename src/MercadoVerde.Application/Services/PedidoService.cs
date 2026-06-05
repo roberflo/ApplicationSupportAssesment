@@ -8,7 +8,7 @@ namespace MercadoVerde.Application.Services;
 public class PedidoService
 {
     private const decimal TasaImpuesto = 0.13m; // IVA 13%
-
+    private const decimal TopeDescuentoCupon = 15.00m;
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
     private readonly IPasarelaPagoService _pasarela;
@@ -59,15 +59,21 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                if (descuento > TopeDescuentoCupon)
+                {
+                    descuento = TopeDescuentoCupon;
+                    // Constancia para soporte: descuento limitado por tope de negocio.
+                }
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+        decimal baseImponible = subtotal - descuento;
+        decimal impuesto = baseImponible * TasaImpuesto;
+        decimal total = baseImponible + impuesto;
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
@@ -78,15 +84,16 @@ public class PedidoService
         try
         {
             var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
-            if (resultado.Aprobado)
+
+            if (resultado.Aprobado && !string.IsNullOrWhiteSpace(resultado.Referencia))
                 pedido.Estado = EstadoPedido.Pagado;
             else
                 pedido.Estado = EstadoPedido.Rechazado;
         }
         catch
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            // Si la pasarela falla, el pedido no debe quedar como pagado.
+            pedido.Estado = EstadoPedido.Rechazado;
         }
 
         // 5) Descontar inventario
@@ -107,6 +114,10 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var destino = string.IsNullOrWhiteSpace(cliente?.Email)
+            ? "(sin email registrado)"
+            : cliente.Email.ToUpper();
+
+        return $"Comprobante para {destino} - Total: {pedido.Total:C}";
     }
 }

@@ -6,6 +6,7 @@ namespace MercadoVerde.Application.Services;
 public class InventarioService
 {
     private readonly ITiendaDbContext _db;
+    private static readonly object _stockLock = new();
 
     public InventarioService(ITiendaDbContext db)
     {
@@ -16,16 +17,18 @@ public class InventarioService
     // Este método es invocado al confirmar cada pedido.
     public void DescontarStock(int productoId, int cantidad)
     {
-        var producto = _db.Productos.FirstOrDefault(p => p.Id == productoId);
-        if (producto == null)
-            throw new InvalidOperationException($"Producto {productoId} no existe.");
+        lock (_stockLock)
+        {
+            var producto = _db.Productos.FirstOrDefault(p => p.Id == productoId);
+            if (producto == null)
+                throw new InvalidOperationException($"Producto {productoId} no existe.");
 
-        // Se lee el stock, se valida y luego se actualiza.
-        if (producto.Stock < cantidad)
-            throw new InvalidOperationException(
-                $"Stock insuficiente para el producto {producto.Nombre}.");
+            if (producto.Stock < cantidad)
+                throw new InvalidOperationException(
+                    $"Stock insuficiente para el producto {producto.Nombre}.");
 
-        producto.Stock = producto.Stock - cantidad;
-        _db.SaveChanges();
+            producto.Stock = producto.Stock - cantidad;
+            _db.SaveChanges();
+        }
     }
 }
