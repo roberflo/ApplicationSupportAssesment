@@ -1,0 +1,164 @@
+# HALLAZGOS — EDWIN-AVELAR
+## Parte 0 — Conozco el sistema
+- Flujo de `POST /api/pedidos`:
+1) El cliente envia la peticion 
+2) PedidosController recibe la solicitud y el metodo PedidoService.CrearPedido() tiene la logica a ejecutar
+3) se valida que el cliente exista en la DB
+4) se crea la instacia del pedido con estado en Pendiente
+5) despues se valida que cada producto exita, se valida la vigencia y estado y se calcula el descuento
+6) si se proporciona un cupon se busca en la base, se valida su vegencia y se  calcula el descuento
+7) se calcula el impuesto y el total del pedido 
+8) se realiza el cobro en la pasarela de pago
+9) segun el resultado del cobro se actualiza el estado del pedido
+10) se descuenta del inventario del producto 
+11) se genera una linea de comprobamte del cliente
+12) se almacena el pedido en la DB, mediante EF
+13) se devuelve el pedido como respuesta al cliente
+
+- Servicios y responsabilidades:
+PedidosController
+Responsable de recibir la solicitud HTTP y delegar el procesamiento al servicio de pedidos.
+
+PedidoService
+Es el servicio principal del proceso. Orquesta la creacion del pedido, aplica cupones, calcula descuentos, impuestos, total, realiza el cobro y coordina la persistencia.
+
+InventarioService
+
+Responsable de validar la existencia de inventario y descontar el stock de los productos comprados.
+
+PasarelaPagoService
+
+Responsable de simular el cobro del pedido y devolver el resultado de la transaccion.
+
+TiendaDbContext
+
+Proporciona acceso a la base de datos mediante Entity Framework Core para clientes, productos, cupones y pedidos.
+
+- Ubicacion de la logica de negocio:
+Se encuentra en PedidoService.CrearPedido() y utiliza PasarelaPagoService para ejecutar el cobro y determinar el estado final del pedido.
+
+Logica de inventario
+
+Se encuentra en InventarioService.DescontarStock(), donde se valida el stock disponible y se actualiza la existencia del producto.
+
+Logica de impuestos
+
+Se encuentra en PedidoService.CrearPedido(), especificamente en la seccion donde se calcula:
+Subtotal
+Descuento por cupon
+Impuesto
+Total final del pedido
+
+
+## Parte 1 — Triage y priorización
+| Orden | Ticket | Severidad / Impacto | Urgencia | Contención inmediata | Escalo a |
+|-------|--------|---------------------|----------|----------------------|----------|
+|1| TICK-206 | Crítica. Posible vulnerabilidad de seguridad e inyección de consultas. Puede comprometer información y afectar la integridad del sistema. | Alta     | Restringir temporalmente búsquedas con caracteres sospechosos y revisar logs de acceso.      | Equipo de Seguridad y Desarrollo. |
+|2| TICK-205 | Crítica. Riesgo financiero, existen pedidos marcados como pagados sin evidencia de cobro.                                                 | Alta     | Suspender conciliación automática y revisar manualmente los pedidos afectados.               | Finanzas y Desarrollo.            |
+|3| TICK-201 | Alta. Afecta inventario y cumplimiento de entregas, generando ventas de productos sin existencia.                                         | Alta     | Bloquear temporalmente la venta del producto afectado y monitorear inventario.               | Logística y Desarrollo.           |
+|4| TICK-203 | Alta. Genera errores 500 al usuario e impide completar pedidos. Impacta la experiencia del cliente.                                       | Alta     | Identificar clientes y cupones afectados para evitar nuevas incidencias mientras se corrige. | Atención al Cliente y Desarrollo. |
+|5| TICK-202 | Media-Alta. Los montos calculados no coinciden con los esperados por Finanzas. Puede generar reclamos y diferencias contables.            | Media    | Revisar manualmente pedidos con cupones hasta corregir el cálculo.                           | Finanzas y Desarrollo.            |
+|6| TICK-204 | Media. El reporte funciona, pero presenta tiempos de respuesta elevados y posibles timeouts.                                              | Media    | Reducir temporalmente el rango de fechas consultado y ejecutar reportes fuera de horas pico. | Finanzas y Desarrollo.            |
+
+
+
+## Parte 2 — Diagnóstico a partir de evidencia (25 min)
+
+Tienes el archivo `logs-produccion.txt` y los tickets del Anexo A. **Sin corregir aún**, para **al menos cuatro** síntomas distintos escribe una hipótesis de causa raíz:
+
+TICK-203 — Algunos pedidos generan error 500
+Sospecho: PedidoService.CrearPedido() y PedidoService.GenerarLineaComprobante().
+Evidencia:
+Log:
+System.NullReferenceException
+PedidoService.CrearPedido(CrearPedidoDto dto) line 64
+Log:
+PedidoService.GenerarLineaComprobante(Pedido pedido)
+El ticket menciona que ocurre con el cupón PROMO50 y con un cliente específico.
+Hipótesis:
+El cupón podría no existir en la base de datos y el código intenta acceder a sus propiedades sin validar si es nulo.
+El cliente podría no tener correo registrado y se intenta ejecutar cliente.Email.ToUpper().
+Reproducción:
+Crear un pedido utilizando el cupón PROMO50 que no exista en la base de datos.
+Crear un pedido con un cliente que tenga el campo Email en null.
+Verificar si se produce un error 500.
+
+TICK-201 — Stock negativo en inventario
+Sospecho: InventarioService.DescontarStock().
+Evidencia:
+Log:
+Producto 4 (Monitor 24") Stock resultante = -1
+El ticket indica que dos pedidos se realizaron casi al mismo tiempo.
+Hipótesis:
+Existe una condición de carrera. Dos procesos leen el mismo stock antes de que alguno actualice el valor.
+Reproducción:
+Configurar un producto con stock igual a 1.
+Ejecutar dos solicitudes simultáneas de compra.
+Verificar si ambas se aprueban y el stock termina en negativo.
+
+TICK-205 — Pedido marcado como pagado sin cobro exitoso
+Sospecho: PedidoService.CrearPedido().
+Evidencia:
+Log:
+Pedido 1190 marcado Pagado pero la pasarela no devolvió referencia.
+En el bloque catch del proceso de cobro se modifica el estado del pedido.
+Hipótesis:
+Si la pasarela lanza una excepción, el sistema continúa marcando el pedido como Pagado.
+Reproducción:
+Simular una caída o timeout de la pasarela de pago.
+Crear un pedido.
+Verificar el estado final almacenado en la base de datos.
+
+TICK-202 — Cálculo incorrecto de impuestos y cupones
+Sospecho: PedidoService.CrearPedido().
+Evidencia:
+Finanzas reporta diferencias entre el total calculado por el sistema y sus cálculos manuales.
+El ticket indica comportamientos inconsistentes con la vigencia de cupones.
+Hipótesis:
+El impuesto se calcula sobre el subtotal completo en lugar de aplicarse después del descuento.
+La validación del cupón utiliza DateTime.Now mientras el campo almacenado utiliza UTC.
+Reproducción:
+Crear un pedido con el cupón BIENVENIDA10.
+Comparar subtotal, descuento, impuesto y total con un cálculo manual.
+Probar cupones cercanos a su fecha de expiración para validar diferencias horarias.
+
+TICK-204 — Reporte de ventas lento
+Sospecho: ReporteService.
+Evidencia:
+Log:
+Duración: 54.812 s
+Timeout reportado por Finanzas cuando aumenta el volumen de pedidos.
+Hipótesis:
+El reporte podría estar cargando grandes volúmenes de datos en memoria o ejecutando consultas ineficientes.
+Reproducción:
+Poblar la base de datos con un volumen elevado de pedidos.
+Solicitar el reporte para varios meses.
+Medir tiempos de respuesta y analizar consultas ejecutadas.
+
+## Parte 3 — Corrección de defectos (lo central) (90 min)
+
+Sobre el código, resuelve los incidentes que diagnosticaste. Hay **al menos siete defectos** de naturaleza distinta. Para cada corrección:
+
+- Haz el cambio **mínimo y seguro** que resuelva la causa raíz (no parches que tapen el síntoma).
+- Explica en `HALLAZGOS.md` el antes/después y **por qué** tu solución es correcta.
+- Cuida no introducir regresiones. Si un cambio tiene efectos colaterales, decláralos.
+
+Criterios que valoramos especialmente:
+- Integridad de datos y comportamiento bajo **concurrencia**.
+- **Seguridad** (entradas no confiables).
+- **Corrección de la lógica de negocio** (el dinero debe cuadrar al centavo).
+- **Observabilidad**: que una falla nunca quede invisible.
+- **Rendimiento** sobre volúmenes reales.
+
+## Parte 3 — Correcciones
+### TICK-206 — Buscador vulnerable · commit `<pendiente>`
+- **Síntoma:** 
+Al ingresar ciertos caracteres en el buscador de productos, la API devolvia errores o resultados inesperados.
+- **Causa raíz:** `<archivo:línea>` — 
+`src/MercadoVerde.Infrastructure/Data/ProductoRepository.cs` — el metodo `BuscarPorNombre()` construia una consulta SQL concatenando directamente el texto ingresado por el usuario y la ejecutaba con `FromSqlRaw()`. Esto podia provocar errores con comillas simples y abria riesgo de SQL Injection.
+- **Corrección:** 
+Antes se hacia una consulta SQL dinamica concatenando el parametro `termino`.  
+Despues se reemplazo por una consulta LINQ usando `Where()` y `Contains()`, permitiendo que Entity Framework genere una consulta parametrizada.  
+Esto elimina la concatenacion de entrada no confiable y mantiene la busqueda por nombre sin distinguir mayusculas/minusculas.
+- **Regresiones / efectos colaterales:** 
+La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede modificar levemente el SQL generado por Entity Framework, pero reduce el riesgo de seguridad y evita errores por caracteres especiales.
