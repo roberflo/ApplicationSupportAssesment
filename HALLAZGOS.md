@@ -193,7 +193,7 @@ La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede mo
 - **Corrección:** Se agrego una seccion critica con `lock` para que la validacion y actualizacion de inventario se ejecuten de forma exclusiva dentro de la instancia de la API.
 - **Regresiones / efectos colaterales:** La solucion reduce el riesgo de stock negativo en una sola instancia de aplicacion. En un ambiente con multiples instancias, seria recomendable mover esta proteccion a nivel de base de datos mediante una actualizacion atomica o concurrencia optimista.
 
-### TICK-204 — El reporte de ventas se cuelga · commit `<----->`
+### TICK-204 — El reporte de ventas se cuelga · commit `<f1b1de0>`
 
 - **Síntoma:** El reporte de ventas tardaba casi un minuto y en ocasiones expiraba.
 - **Causa raíz:** `ReporteService.GenerarReporteVentas()` cargaba los pedidos en memoria y luego hacía consultas adicionales por cada pedido para obtener líneas y cliente.

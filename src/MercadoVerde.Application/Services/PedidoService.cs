@@ -8,7 +8,7 @@ namespace MercadoVerde.Application.Services;
 public class PedidoService
 {
     private const decimal TasaImpuesto = 0.13m; // IVA 13%
-
+    private const decimal TopeDescuentoCupon = 15.00m;
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
     private readonly IPasarelaPagoService _pasarela;
@@ -62,6 +62,11 @@ public class PedidoService
             if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                if (descuento > TopeDescuentoCupon)
+                {
+                    descuento = TopeDescuentoCupon;
+                    // Constancia para soporte: descuento limitado por tope de negocio.
+                }
             }
         }
 
