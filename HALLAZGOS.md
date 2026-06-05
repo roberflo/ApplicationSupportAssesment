@@ -187,8 +187,15 @@ La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede mo
 - **Corrección:** Se modifico el flujo para marcar el pedido como `Rechazado` cuando la pasarela falla y solo permitir el estado `Pagado` cuando el cobro es aprobado y devuelve una referencia valida.
 - **Regresiones / efectos colaterales:** Los pedidos afectados por fallas de pasarela ya no quedaran registrados como pagados, reduciendo inconsistencias financieras.
 
-### TICK-201 — Stock negativo por concurrencia. · commit `<------>`
+### TICK-201 — Stock negativo por concurrencia. · commit `<4d486ca>`
 - **Síntoma:** Se confirmaron pedidos casi simultaneos del Monitor 24" y el stock termino en negativo.
 - **Causa raíz:** `InventarioService.DescontarStock()` leia, validaba y actualizaba el stock sin proteccion contra concurrencia. Dos solicitudes podian leer el mismo stock disponible antes de que una guardara el cambio.
 - **Corrección:** Se agrego una seccion critica con `lock` para que la validacion y actualizacion de inventario se ejecuten de forma exclusiva dentro de la instancia de la API.
 - **Regresiones / efectos colaterales:** La solucion reduce el riesgo de stock negativo en una sola instancia de aplicacion. En un ambiente con multiples instancias, seria recomendable mover esta proteccion a nivel de base de datos mediante una actualizacion atomica o concurrencia optimista.
+
+### TICK-204 — El reporte de ventas se cuelga · commit `<----->`
+
+- **Síntoma:** El reporte de ventas tardaba casi un minuto y en ocasiones expiraba.
+- **Causa raíz:** `ReporteService.GenerarReporteVentas()` cargaba los pedidos en memoria y luego hacía consultas adicionales por cada pedido para obtener líneas y cliente.
+- **Corrección:** Se reemplazó el recorrido manual por una proyección LINQ que calcula los datos del reporte en una sola consulta.
+- **Regresiones / efectos colaterales:** El resultado funcional se mantiene, pero se reduce la cantidad de consultas y el tiempo de respuesta.
