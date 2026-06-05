@@ -180,3 +180,15 @@ La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede mo
 - **Causa raíz:** `PedidoService.CrearPedido()` calculaba el impuesto sobre el subtotal completo y no sobre la base con descuento. Ademas, validaba `FechaExpiracionUtc` contra `DateTime.Now`, mezclando UTC con hora local.
 - **Corrección:** Se cambio la validacion de vigencia para usar `DateTime.UtcNow` y el impuesto ahora se calcula sobre `subtotal - descuento`.
 - **Regresiones / efectos colaterales:** Los totales de pedidos con cupon cambiaran al monto correcto; pedidos sin cupon mantienen el comportamiento esperado.
+
+### TICK-205 — Un pedido quedó 'Pagado' pero el dinero nunca entró · commit `<7ba09a5>`
+- **Síntoma:** Existian pedidos marcados como Pagado aunque no se habia completado el cobro.
+- **Causa raíz:** `PedidoService.CrearPedido()` marcaba el pedido como `Pagado` cuando la pasarela lanzaba una excepción. Además, no se validaba que una aprobación incluyera una referencia valida.
+- **Corrección:** Se modifico el flujo para marcar el pedido como `Rechazado` cuando la pasarela falla y solo permitir el estado `Pagado` cuando el cobro es aprobado y devuelve una referencia valida.
+- **Regresiones / efectos colaterales:** Los pedidos afectados por fallas de pasarela ya no quedaran registrados como pagados, reduciendo inconsistencias financieras.
+
+### TICK-201 — Stock negativo por concurrencia. · commit `<------>`
+- **Síntoma:** Se confirmaron pedidos casi simultaneos del Monitor 24" y el stock termino en negativo.
+- **Causa raíz:** `InventarioService.DescontarStock()` leia, validaba y actualizaba el stock sin proteccion contra concurrencia. Dos solicitudes podian leer el mismo stock disponible antes de que una guardara el cambio.
+- **Corrección:** Se agrego una seccion critica con `lock` para que la validacion y actualizacion de inventario se ejecuten de forma exclusiva dentro de la instancia de la API.
+- **Regresiones / efectos colaterales:** La solucion reduce el riesgo de stock negativo en una sola instancia de aplicacion. En un ambiente con multiples instancias, seria recomendable mover esta proteccion a nivel de base de datos mediante una actualizacion atomica o concurrencia optimista.
