@@ -66,8 +66,9 @@ public class PedidoService
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+        decimal baseImponible = subtotal - descuento;
+        decimal impuesto = baseImponible * TasaImpuesto;
+        decimal total = baseImponible + impuesto;
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;

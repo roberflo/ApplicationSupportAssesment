@@ -163,9 +163,20 @@ Esto elimina la concatenacion de entrada no confiable y mantiene la busqueda por
 - **Regresiones / efectos colaterales:** 
 La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede modificar levemente el SQL generado por Entity Framework, pero reduce el riesgo de seguridad y evita errores por caracteres especiales.
 
-### TICK-206 — Pedido marcado como pagado sin cobro exitoso · commit `<Pendiente>`
+### TICK-206 — Pedido marcado como pagado sin cobro exitoso · commit `<636a54c>`
 - **Síntoma:** Pedido en estado Pagado sin referencia de pasarela.
 - **Causa raíz:** `PedidoService.CrearPedido()` — si la pasarela lanzaba excepcion, el `catch` marcaba el pedido como `Pagado`.
 - **Corrección:** Ahora solo se marca `Pagado` cuando la pasarela aprueba y devuelve referencia. Si falla o no hay referencia, queda `Rechazado`.
 - **Regresiones / efectos colaterales:** Los pedidos con fallo de pasarela ya no descuentan dinero inexistente como pagado; podrian requerir reintento de pago.
 
+### TICK-203 — Algunos pedidos generan error 500 · commit `<7ba09a5>`
+- **Síntoma:** Algunos pedidos devolvian error 500 al usar `PROMO50` o con un cliente especifico.
+- **Causa raíz:** `PedidoService.CrearPedido()` no validaba si el cupon existia antes de acceder a sus propiedades. Ademas, `GenerarLineaComprobante()` asumia que el cliente tenia email.
+- **Corrección:** Se agrego validacion para cupon nulo y manejo seguro cuando el cliente no tiene email registrado.
+- **Regresiones / efectos colaterales:** Un cupon inexistente ya no rompe el pedido; simplemente no aplica descuento. Los clientes sin email pueden generar pedido sin romper el flujo.
+
+### TICK-202 — El cobro con cupón no cuadra · commit `<7ba09a5>`
+- **Síntoma:** En pedidos con cupon valido, el impuesto y total final no coincidian con el calculo de Finanzas.
+- **Causa raíz:** `PedidoService.CrearPedido()` calculaba el impuesto sobre el subtotal completo y no sobre la base con descuento. Ademas, validaba `FechaExpiracionUtc` contra `DateTime.Now`, mezclando UTC con hora local.
+- **Corrección:** Se cambio la validacion de vigencia para usar `DateTime.UtcNow` y el impuesto ahora se calcula sobre `subtotal - descuento`.
+- **Regresiones / efectos colaterales:** Los totales de pedidos con cupon cambiaran al monto correcto; pedidos sin cupon mantienen el comportamiento esperado.
