@@ -151,7 +151,7 @@ Criterios que valoramos especialmente:
 - **Rendimiento** sobre volúmenes reales.
 
 ## Parte 3 — Correcciones
-### TICK-205 — Buscador vulnerable · commit `<2659a2c>`
+### TICK-206 — Buscador vulnerable · commit `2659a2c`
 - **Síntoma:** 
 Al ingresar ciertos caracteres en el buscador de productos, la API devolvia errores o resultados inesperados.
 - **Causa raíz:** `<archivo:línea>` — 
@@ -163,25 +163,25 @@ Esto elimina la concatenacion de entrada no confiable y mantiene la busqueda por
 - **Regresiones / efectos colaterales:** 
 La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede modificar levemente el SQL generado por Entity Framework, pero reduce el riesgo de seguridad y evita errores por caracteres especiales.
 
-### TICK-206 — Pedido marcado como pagado sin cobro exitoso · commit `<636a54c>`
+### TICK-205 — Pedido marcado como pagado sin cobro exitoso · commit `636a54c`
 - **Síntoma:** Pedido en estado Pagado sin referencia de pasarela.
 - **Causa raíz:** `PedidoService.CrearPedido()` — si la pasarela lanzaba excepcion, el `catch` marcaba el pedido como `Pagado`.
 - **Corrección:** Ahora solo se marca `Pagado` cuando la pasarela aprueba y devuelve referencia. Si falla o no hay referencia, queda `Rechazado`.
 - **Regresiones / efectos colaterales:** Los pedidos con fallo de pasarela ya no descuentan dinero inexistente como pagado; podrian requerir reintento de pago.
 
-### TICK-203 — Algunos pedidos generan error 500 · commit `<7ba09a5>`
+### TICK-203 — Algunos pedidos generan error 500 · commit `7ba09a5`
 - **Síntoma:** Algunos pedidos devolvian error 500 al usar `PROMO50` o con un cliente especifico.
 - **Causa raíz:** `PedidoService.CrearPedido()` no validaba si el cupon existia antes de acceder a sus propiedades. Ademas, `GenerarLineaComprobante()` asumia que el cliente tenia email.
 - **Corrección:** Se agrego validacion para cupon nulo y manejo seguro cuando el cliente no tiene email registrado.
 - **Regresiones / efectos colaterales:** Un cupon inexistente ya no rompe el pedido; simplemente no aplica descuento. Los clientes sin email pueden generar pedido sin romper el flujo.
 
-### TICK-202 — El cobro con cupón no cuadra · commit `<7ba09a5>`
+### TICK-202 — El cobro con cupón no cuadra · commit `639570d2`
 - **Síntoma:** En pedidos con cupon valido, el impuesto y total final no coincidian con el calculo de Finanzas.
 - **Causa raíz:** `PedidoService.CrearPedido()` calculaba el impuesto sobre el subtotal completo y no sobre la base con descuento. Ademas, validaba `FechaExpiracionUtc` contra `DateTime.Now`, mezclando UTC con hora local.
 - **Corrección:** Se cambio la validacion de vigencia para usar `DateTime.UtcNow` y el impuesto ahora se calcula sobre `subtotal - descuento`.
 - **Regresiones / efectos colaterales:** Los totales de pedidos con cupon cambiaran al monto correcto; pedidos sin cupon mantienen el comportamiento esperado.
 
-### TICK-205 — Un pedido quedó 'Pagado' pero el dinero nunca entró · commit `<7ba09a5>`
+### TICK-205 — Un pedido quedó 'Pagado' pero el dinero nunca entró · commit `<636a54cc>`
 - **Síntoma:** Existian pedidos marcados como Pagado aunque no se habia completado el cobro.
 - **Causa raíz:** `PedidoService.CrearPedido()` marcaba el pedido como `Pagado` cuando la pasarela lanzaba una excepción. Además, no se validaba que una aprobación incluyera una referencia valida.
 - **Corrección:** Se modifico el flujo para marcar el pedido como `Rechazado` cuando la pasarela falla y solo permitir el estado `Pagado` cuando el cobro es aprobado y devuelve una referencia valida.
@@ -199,3 +199,36 @@ La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede mo
 - **Causa raíz:** `ReporteService.GenerarReporteVentas()` cargaba los pedidos en memoria y luego hacía consultas adicionales por cada pedido para obtener líneas y cliente.
 - **Corrección:** Se reemplazó el recorrido manual por una proyección LINQ que calcula los datos del reporte en una sola consulta.
 - **Regresiones / efectos colaterales:** El resultado funcional se mantiene, pero se reduce la cantidad de consultas y el tiempo de respuesta.
+
+## Parte 4 — Cambio de requerimiento
+Negocio solicita una mejora pequeña pero real:
+
+> *"Queremos un tope: ningún cupón puede generar un descuento mayor a **$15.00** en un pedido, sin importar el porcentaje. Si el descuento calculado lo supera, se aplica $15.00 y se deja constancia."*
+
+La regla se implemento en `PedidoService.CrearPedido()`, en la misma seccion donde se valida y aplica el cupon. Elegi esta ubicacion porque ahi ya existe el contexto necesario: subtotal, cupon activo, porcentaje de descuento y calculo del total.
+
+Se agrego un tope maximo de descuento de $15.00. Si el porcentaje del cupon genera un descuento mayor, el sistema aplica unicamente $15.00.
+
+Para dejar constancia util para soporte, agregue un comentario en el punto exacto donde se limita el descuento. En un sistema productivo, lo ideal seria registrar este evento en logs o guardar una observacion del pedido indicando que el descuento fue limitado por regla de negocio.
+
+Para probarlo, usaria un pedido con subtotal alto y un cupon de alto porcentaje. Por ejemplo, un pedido de $200.00 con un cupon del 20% deberia calcular inicialmente $40.00 de descuento, pero el descuento aplicado final debe quedar en $15.00.
+
+
+## Parte 5 — Comunicación y cierre (gestión)
+Incidente seleccionado: TICK-202 — El cobro con cupón no cuadra
+
+Causa:
+La fecha de expiración de los cupones se almacenaba en UTC (FechaExpiracionUtc), pero durante la validación se comparaba contra DateTime.Now, que utiliza la hora local del servidor. Esto generaba comportamientos inconsistentes dependiendo de la zona horaria y la hora en que se ejecutaba la validación.
+
+Impacto:
+Algunos cupones podían ser considerados vigentes cuando ya habían expirado o, por el contrario, ser rechazados antes de tiempo. Esto provocaba diferencias en los descuentos aplicados y en el cálculo final de los pedidos.
+
+Corrección aplicada:
+Se modificó la validación para utilizar DateTime.UtcNow, manteniendo consistencia entre la fecha almacenada y la fecha utilizada para la comparación. Adicionalmente, se corrigió el cálculo del impuesto para que se aplique sobre la base imponible después del descuento.
+
+Acción preventiva:
+Definir como estándar del proyecto el uso de UTC para almacenamiento y validación de fechas. Además, incorporar pruebas automatizadas para escenarios cercanos a la fecha de expiración de cupones y documentar el manejo de zonas horarias dentro de las reglas de negocio.
+
+Mensaje para el área de negocio
+
+Identificamos una inconsistencia en la validación de cupones relacionada con el manejo de fechas y horarios. Esto podía ocasionar que algunos cupones fueran aceptados o rechazados incorrectamente cerca de su fecha de vencimiento. Se realizó una corrección para que todas las validaciones utilicen el mismo estándar de tiempo y se ajustó el cálculo asociado a los descuentos. A partir de ahora los cupones se comportarán de forma consistente independientemente de la hora o ubicación del servidor.
