@@ -151,7 +151,7 @@ Criterios que valoramos especialmente:
 - **Rendimiento** sobre volúmenes reales.
 
 ## Parte 3 — Correcciones
-### TICK-206 — Buscador vulnerable · commit `<pendiente>`
+### TICK-205 — Buscador vulnerable · commit `<2659a2c>`
 - **Síntoma:** 
 Al ingresar ciertos caracteres en el buscador de productos, la API devolvia errores o resultados inesperados.
 - **Causa raíz:** `<archivo:línea>` — 
@@ -162,3 +162,10 @@ Despues se reemplazo por una consulta LINQ usando `Where()` y `Contains()`, perm
 Esto elimina la concatenacion de entrada no confiable y mantiene la busqueda por nombre sin distinguir mayusculas/minusculas.
 - **Regresiones / efectos colaterales:** 
 La busqueda sigue funcionando para texto normal como `mouse`. El cambio puede modificar levemente el SQL generado por Entity Framework, pero reduce el riesgo de seguridad y evita errores por caracteres especiales.
+
+### TICK-206 — Pedido marcado como pagado sin cobro exitoso · commit `<Pendiente>`
+- **Síntoma:** Pedido en estado Pagado sin referencia de pasarela.
+- **Causa raíz:** `PedidoService.CrearPedido()` — si la pasarela lanzaba excepcion, el `catch` marcaba el pedido como `Pagado`.
+- **Corrección:** Ahora solo se marca `Pagado` cuando la pasarela aprueba y devuelve referencia. Si falla o no hay referencia, queda `Rechazado`.
+- **Regresiones / efectos colaterales:** Los pedidos con fallo de pasarela ya no descuentan dinero inexistente como pagado; podrian requerir reintento de pago.
+

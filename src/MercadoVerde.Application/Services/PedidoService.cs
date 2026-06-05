@@ -78,15 +78,16 @@ public class PedidoService
         try
         {
             var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
-            if (resultado.Aprobado)
+
+            if (resultado.Aprobado && !string.IsNullOrWhiteSpace(resultado.Referencia))
                 pedido.Estado = EstadoPedido.Pagado;
             else
                 pedido.Estado = EstadoPedido.Rechazado;
         }
         catch
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            // Si la pasarela falla, el pedido no debe quedar como pagado.
+            pedido.Estado = EstadoPedido.Rechazado;
         }
 
         // 5) Descontar inventario
