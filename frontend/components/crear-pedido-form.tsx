@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { crearPedido } from "@/lib/api";
-import { calcularTotalEstimado, formatearMoneda } from "@/lib/money";
+import { calcularTotalEstimado, formatearMoneda, redondearMoneda } from "@/lib/money";
 import type { Pedido } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,7 @@ export function CrearPedidoForm() {
   ]);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function agregarLinea() {
     setLineas([...lineas, { productoId: 1, cantidad: 1, precioUnitario: 25.0 }]);
@@ -61,23 +62,41 @@ export function CrearPedidoForm() {
     setLineas(copia);
   }
 
+  function hayCantidadesInvalidas() {
+    return lineas.some((linea) => !Number.isFinite(linea.cantidad) || linea.cantidad <= 0);
+  }
+
   const totalEstimado = calcularTotalEstimado(
     lineas,
     Number(porcentajeCupon)
   );
 
   async function enviar() {
+    if (enviando) return;
+
+    if (hayCantidadesInvalidas()) {
+      setError("Cada línea del pedido debe tener una cantidad mayor a 0.");
+      return;
+    }
+
+    setError(null);
     setEnviando(true);
-    const creado = await crearPedido({
-      ClienteId: Number(clienteId),
-      CodigoCupon: codigoCupon || null,
-      Lineas: lineas.map((l) => ({
-        ProductoId: l.productoId,
-        Cantidad: l.cantidad,
-      })),
-    });
-    setPedido(creado);
-    setEnviando(false);
+    try {
+      const creado = await crearPedido({
+        ClienteId: Number(clienteId),
+        CodigoCupon: codigoCupon || null,
+        Lineas: lineas.map((l) => ({
+          ProductoId: l.productoId,
+          Cantidad: l.cantidad,
+        })),
+      });
+      setPedido(creado);
+    } catch (err: unknown) {
+      setPedido(null);
+      setError(err instanceof Error ? err.message : "Error desconocido");
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -91,6 +110,12 @@ export function CrearPedidoForm() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          {error ? (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              No se pudo crear el pedido: {error}
+            </div>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="clienteId">Cliente (ID)</Label>
@@ -147,6 +172,8 @@ export function CrearPedidoForm() {
                   <span className="text-xs text-muted-foreground">Cantidad</span>
                   <Input
                     type="number"
+                    min={1}
+                    step={1}
                     value={linea.cantidad}
                     onChange={(e) =>
                       actualizarLinea(
@@ -158,7 +185,9 @@ export function CrearPedidoForm() {
                   />
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
-                  {linea.precioUnitario * linea.cantidad}
+                  {formatearMoneda(
+                    redondearMoneda(linea.precioUnitario * linea.cantidad)
+                  )}
                 </div>
                 <Button
                   variant="ghost"
@@ -187,7 +216,9 @@ export function CrearPedidoForm() {
             </div>
           </div>
 
-          <Button onClick={enviar}>Confirmar y cobrar pedido</Button>
+          <Button onClick={enviar} disabled={enviando || hayCantidadesInvalidas()} type="button">
+            {enviando ? "Procesando..." : "Confirmar y cobrar pedido"}
+          </Button>
         </CardContent>
       </Card>
 

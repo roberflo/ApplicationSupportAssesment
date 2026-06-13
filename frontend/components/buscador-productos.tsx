@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import { buscarProductos } from "@/lib/api";
@@ -17,34 +17,112 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+function stockBadgeVariant(stock: number) {
+  if (stock <= 2) return "warning";
+  return "success";
+}
+
+function stockBadgeLabel(stock: number) {
+  if (stock <= 0) return "Sin stock";
+  if (stock <= 2) return "Stock bajo";
+  return "En stock";
+}
+
 export function BuscadorProductos() {
   const [termino, setTermino] = useState("");
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [buscado, setBuscado] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const debounceRef = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   // Búsqueda "mientras escribes": se dispara con cada cambio del término para
   // que los resultados se sientan instantáneos.
   useEffect(() => {
     if (!termino) {
+      if (debounceRef.current !== null) {
+        window.clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      abortRef.current?.abort();
+      abortRef.current = null;
       setResultados([]);
       setBuscado(false);
+      setError(null);
       return;
     }
+
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setCargando(true);
-    buscarProductos(termino).then((productos) => {
-      setResultados(productos);
-      setBuscado(true);
-      setCargando(false);
-    });
+    debounceRef.current = window.setTimeout(() => {
+      buscarProductos(termino, { signal: controller.signal })
+        .then((productos) => {
+          setResultados(productos);
+          setBuscado(true);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") {
+            return;
+          }
+
+          setResultados([]);
+          setBuscado(true);
+          setError(err instanceof Error ? err.message : "Error desconocido");
+        })
+        .finally(() => {
+          if (abortRef.current === controller) {
+            setCargando(false);
+          }
+        });
+    }, 300);
+
+    return () => {
+      if (debounceRef.current !== null) {
+        window.clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      controller.abort();
+    };
   }, [termino]);
 
   async function ejecutarBusqueda() {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setError(null);
     setCargando(true);
-    const productos = await buscarProductos(termino);
-    setResultados(productos);
-    setBuscado(true);
-    setCargando(false);
+    try {
+      const productos = await buscarProductos(termino, { signal: controller.signal });
+      setResultados(productos);
+      setBuscado(true);
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+
+      setResultados([]);
+      setBuscado(true);
+      setError(err instanceof Error ? err.message : "Error desconocido");
+    } finally {
+      if (abortRef.current === controller) {
+        setCargando(false);
+      }
+    }
   }
 
   return (
@@ -72,12 +150,15 @@ export function BuscadorProductos() {
 
         {buscado && (
           <div className="space-y-4">
-            <p
-              className="text-sm text-muted-foreground"
-              dangerouslySetInnerHTML={{
-                __html: `Resultados para <strong>${termino}</strong> — ${resultados.length} producto(s).`,
-              }}
-            />
+            {error ? (
+              <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                No se pudo cargar el catálogo: {error}
+              </p>
+            ) : null}
+
+            <p className="text-sm text-muted-foreground">
+              Resultados para <span className="font-medium text-foreground">{termino}</span> — {resultados.length} producto(s).
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {resultados.map((p) => (
@@ -86,16 +167,13 @@ export function BuscadorProductos() {
                   className="flex items-center justify-between rounded-lg border p-4"
                 >
                   <div className="space-y-1">
-                    <p
-                      className="font-medium"
-                      dangerouslySetInnerHTML={{ __html: p.Nombre }}
-                    />
+                    <p className="font-medium">{p.Nombre}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
-                    {p.Stock} en stock
+                  <Badge variant={stockBadgeVariant(p.Stock)}>
+                    {stockBadgeLabel(p.Stock)}: {p.Stock}
                   </Badge>
                 </div>
               ))}

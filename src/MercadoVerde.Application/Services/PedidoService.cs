@@ -8,6 +8,7 @@ namespace MercadoVerde.Application.Services;
 public class PedidoService
 {
     private const decimal TasaImpuesto = 0.13m; // IVA 13%
+    private const decimal TopeDescuentoPorPedido = 15.00m;
 
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
@@ -59,14 +60,24 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
             {
-                descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                var descuentoCalculado = subtotal * (cupon.PorcentajeDescuento / 100m);
+                descuento = Math.Min(descuentoCalculado, TopeDescuentoPorPedido);
+
+                if (descuentoCalculado > TopeDescuentoPorPedido)
+                {
+                    pedido.NotaSoporte =
+                        $"Cupón {cupon.Codigo} superó el tope de ${TopeDescuentoPorPedido:0.00}: " +
+                        $"descuento calculado ${descuentoCalculado:0.00}, aplicado ${descuento:0.00}.";
+                    Console.Error.WriteLine($"[Cupon] {pedido.NotaSoporte}");
+                }
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
+        var baseImponible = subtotal - descuento;
+        decimal impuesto = baseImponible * TasaImpuesto;
         decimal total = subtotal - descuento + impuesto;
 
         pedido.Subtotal = subtotal;
@@ -83,10 +94,13 @@ public class PedidoService
             else
                 pedido.Estado = EstadoPedido.Rechazado;
         }
-        catch
+        catch (Exception ex)
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            // El cobro falló por indisponibilidad del proveedor: el pedido queda
+            // Pendiente para que conciliación lo reintente. NUNCA se marca Pagado
+            // sin confirmación de la pasarela.
+            pedido.Estado = EstadoPedido.Pendiente;
+            Console.Error.WriteLine($"[PasarelaPago] Excepción al cobrar pedido cliente={cliente.Id}: {ex.Message}");
         }
 
         // 5) Descontar inventario
@@ -107,6 +121,7 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var email = cliente?.Email?.ToUpperInvariant() ?? "(sin email)";
+        return $"Comprobante para {email} - Total: {pedido.Total:C}";
     }
 }
