@@ -1,8 +1,6 @@
 "use client";
-
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-
 import { crearPedido } from "@/lib/api";
 import { calcularTotalEstimado, formatearMoneda } from "@/lib/money";
 import type { Pedido } from "@/lib/types";
@@ -18,13 +16,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
 interface LineaForm {
   productoId: number;
   cantidad: number;
   precioUnitario: number;
 }
-
 // Precios de referencia del catálogo sembrado (ver SeedData).
 const CATALOGO: Record<number, { nombre: string; precio: number }> = {
   1: { nombre: "Audífonos Bluetooth", precio: 25.0 },
@@ -32,7 +28,6 @@ const CATALOGO: Record<number, { nombre: string; precio: number }> = {
   3: { nombre: "Mouse Inalámbrico", precio: 15.5 },
   4: { nombre: 'Monitor 24"', precio: 180.0 },
 };
-
 export function CrearPedidoForm() {
   const [clienteId, setClienteId] = useState("1");
   const [codigoCupon, setCodigoCupon] = useState("");
@@ -42,15 +37,12 @@ export function CrearPedidoForm() {
   ]);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
-
   function agregarLinea() {
     setLineas([...lineas, { productoId: 1, cantidad: 1, precioUnitario: 25.0 }]);
   }
-
   function eliminarLinea(index: number) {
     setLineas(lineas.filter((_, i) => i !== index));
   }
-
   function actualizarLinea(index: number, productoId: number, cantidad: number) {
     const copia = [...lineas];
     copia[index] = {
@@ -60,30 +52,20 @@ export function CrearPedidoForm() {
     };
     setLineas(copia);
   }
-
   const totalEstimado = calcularTotalEstimado(
     lineas,
     Number(porcentajeCupon)
   );
-
-  // async function enviar() {
-  //   setEnviando(true);
-  //   const creado = await crearPedido({
-  //     ClienteId: Number(clienteId),
-  //     CodigoCupon: codigoCupon || null,
-  //     Lineas: lineas.map((l) => ({
-  //       ProductoId: l.productoId,
-  //       Cantidad: l.cantidad,
-  //     })),
-  //   });
-  //   setPedido(creado);
-  //   setEnviando(false);
-  // }
+const lineasValidas = lineas.every(
+  (l) => Number.isInteger(l.cantidad) && l.cantidad > 0
+);
 async function enviar() {
   if (enviando) return;
 
+  if (!lineasValidas) {
+    return;
+  }
   setEnviando(true);
-
   try {
     const creado = await crearPedido({
       ClienteId: Number(clienteId),
@@ -129,9 +111,7 @@ async function enviar() {
               />
             </div>
           </div>
-
           <Separator />
-
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>Líneas del pedido</Label>
@@ -139,7 +119,6 @@ async function enviar() {
                 <Plus className="mr-1 h-4 w-4" /> Agregar línea
               </Button>
             </div>
-
             {lineas.map((linea, index) => (
               <div key={index} className="flex items-end gap-3">
                 <div className="flex-1 space-y-1">
@@ -161,19 +140,25 @@ async function enviar() {
                       </option>
                     ))}
                   </select>
+
                 </div>
+
                 <div className="w-24 space-y-1">
                   <span className="text-xs text-muted-foreground">Cantidad</span>
-                  <Input
+                <Input
                     type="number"
+                    min={1}
+                    step={1}
                     value={linea.cantidad}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const cantidad = Number(e.target.value);
+
                       actualizarLinea(
                         index,
                         linea.productoId,
-                        parseInt(e.target.value)
-                      )
-                    }
+                        Number.isNaN(cantidad) ? 0 : Math.trunc(cantidad)
+                      );
+                    }}
                   />
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
@@ -190,9 +175,12 @@ async function enviar() {
               </div>
             ))}
           </div>
-
+           {!lineasValidas && (
+            <p className="text-sm text-red-600">
+              Todas las lineas deben tener una cantidad mayor que cero.
+            </p>
+          )}
           <Separator />
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="porcentaje">
@@ -206,14 +194,14 @@ async function enviar() {
               />
             </div>
           </div>
-
           {/* <Button onClick={enviar}>Confirmar y cobrar pedido</Button> */}
-          <Button onClick={enviar} disabled={enviando}>
+          <Button 
+          onClick={enviar} 
+          disabled={enviando || !lineasValidas}>
   {enviando ? "Procesando..." : "Confirmar y cobrar pedido"}
 </Button>
         </CardContent>
       </Card>
-
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -229,7 +217,6 @@ async function enviar() {
             </div>
           </CardContent>
         </Card>
-
         {pedido && (
           <Card>
             <CardHeader>
@@ -264,7 +251,6 @@ async function enviar() {
     </div>
   );
 }
-
 function Row({
   label,
   value,

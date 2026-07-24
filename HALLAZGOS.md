@@ -282,3 +282,17 @@
 
 - **Regresiones / efectos colaterales:**
   No se identificaron regresiones. La visualizacion del inventario es mas precisa y permite detectar productos con pocas unidades disponibles.
+  
+  ### TICK-309 — Validacion de cantidades en la creacion de pedidos · commit "<hash>"
+
+- **Sintoma:**
+  El formulario permitia ingresar cantidades iguales a cero, negativas o dejar el campo vacio. Aun con esos valores, el panel permitia confirmar el pedido y el total estimado podia mostrar montos incorrectos.
+
+- **Causa raiz:**
+  "frontend/components/crear-pedido-form.tsx" no validaba que las cantidades fueran numeros enteros mayores que cero antes de calcular el total estimado ni antes de enviar la solicitud al backend.
+
+- **Correccion:**
+  Se agregaron validaciones para impedir cantidades menores o iguales a cero o vacias. Ademas, el boton de confirmacion permanece deshabilitado mientras existan lineas con cantidades invalidas y se muestra un mensaje de validacion al usuario.
+
+- **Regresiones / efectos colaterales:**
+  No se identificaron regresiones. El formulario ahora solo permite confirmar pedidos con cantidades validas y evita calculos inconsistentes del total estimado.
