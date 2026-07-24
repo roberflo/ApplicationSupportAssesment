@@ -158,7 +158,8 @@ export function CrearPedidoForm() {
                   />
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
-                  {linea.precioUnitario * linea.cantidad}
+                  {/* {linea.precioUnitario * linea.cantidad} */}
+                  {formatearMoneda(linea.precioUnitario * linea.cantidad)}
                 </div>
                 <Button
                   variant="ghost"
