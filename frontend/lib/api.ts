@@ -27,14 +27,34 @@ export async function crearPedido(dto: CrearPedidoDto): Promise<Pedido> {
   return (await res.json()) as Pedido;
 }
 
+// export async function obtenerReporteVentas(
+//   desde: string,
+//   hasta: string
+// ): Promise<FilaReporte[]> {
+//   try {
+//     const res = await fetch(
+//       `${API_BASE}/api/reportes/ventas?desde=${desde}&hasta=${hasta}`
+//     );
+//     const data = await res.json();
+//     return data as FilaReporte[];
+//   } catch {
+//     return [];
+//   }
+// }
 export async function obtenerReporteVentas(
   desde: string,
   hasta: string
 ): Promise<FilaReporte[]> {
   try {
+    const desdeUtc = `${desde}T00:00:00.000Z`;
+    const hastaUtc = `${hasta}T23:59:59.999Z`;
+
     const res = await fetch(
-      `${API_BASE}/api/reportes/ventas?desde=${desde}&hasta=${hasta}`
+      `${API_BASE}/api/reportes/ventas?desde=${encodeURIComponent(
+        desdeUtc
+      )}&hasta=${encodeURIComponent(hastaUtc)}`
     );
+
     const data = await res.json();
     return data as FilaReporte[];
   } catch {

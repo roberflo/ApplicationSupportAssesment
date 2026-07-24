@@ -48,8 +48,11 @@ public class ReporteService
     //     return filas;
     // }
  // CORRECION FERNANDO URBINA
-    public List<FilaReporte> GenerarReporteVentas(DateTime desdeUtc, DateTime hastaUtc)
+public List<FilaReporte> GenerarReporteVentas(DateTime desdeUtc, DateTime hastaUtc)
 {
+    desdeUtc = desdeUtc.Date;
+    hastaUtc = hastaUtc.Date.AddDays(1);
+
     var reporte = (
         from pedido in _db.Pedidos
         join cliente in _db.Clientes
@@ -60,7 +63,7 @@ public class ReporteService
             on pedido.Id equals linea.PedidoId into lineas
 
         where pedido.FechaUtc >= desdeUtc &&
-              pedido.FechaUtc <= hastaUtc
+              pedido.FechaUtc < hastaUtc
 
         select new FilaReporte
         {
