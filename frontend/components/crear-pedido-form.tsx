@@ -1,8 +1,6 @@
 "use client";
-
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-
 import { crearPedido } from "@/lib/api";
 import { calcularTotalEstimado, formatearMoneda } from "@/lib/money";
 import type { Pedido } from "@/lib/types";
@@ -18,13 +16,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
 interface LineaForm {
   productoId: number;
   cantidad: number;
   precioUnitario: number;
 }
-
 // Precios de referencia del catálogo sembrado (ver SeedData).
 const CATALOGO: Record<number, { nombre: string; precio: number }> = {
   1: { nombre: "Audífonos Bluetooth", precio: 25.0 },
@@ -32,7 +28,6 @@ const CATALOGO: Record<number, { nombre: string; precio: number }> = {
   3: { nombre: "Mouse Inalámbrico", precio: 15.5 },
   4: { nombre: 'Monitor 24"', precio: 180.0 },
 };
-
 export function CrearPedidoForm() {
   const [clienteId, setClienteId] = useState("1");
   const [codigoCupon, setCodigoCupon] = useState("");
@@ -42,15 +37,12 @@ export function CrearPedidoForm() {
   ]);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
-
   function agregarLinea() {
     setLineas([...lineas, { productoId: 1, cantidad: 1, precioUnitario: 25.0 }]);
   }
-
   function eliminarLinea(index: number) {
     setLineas(lineas.filter((_, i) => i !== index));
   }
-
   function actualizarLinea(index: number, productoId: number, cantidad: number) {
     const copia = [...lineas];
     copia[index] = {
@@ -60,14 +52,21 @@ export function CrearPedidoForm() {
     };
     setLineas(copia);
   }
-
   const totalEstimado = calcularTotalEstimado(
     lineas,
     Number(porcentajeCupon)
   );
+const lineasValidas = lineas.every(
+  (l) => Number.isInteger(l.cantidad) && l.cantidad > 0
+);
+async function enviar() {
+  if (enviando) return;
 
-  async function enviar() {
-    setEnviando(true);
+  if (!lineasValidas) {
+    return;
+  }
+  setEnviando(true);
+  try {
     const creado = await crearPedido({
       ClienteId: Number(clienteId),
       CodigoCupon: codigoCupon || null,
@@ -76,10 +75,12 @@ export function CrearPedidoForm() {
         Cantidad: l.cantidad,
       })),
     });
+
     setPedido(creado);
+  } finally {
     setEnviando(false);
   }
-
+}
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <Card>
@@ -94,11 +95,17 @@ export function CrearPedidoForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="clienteId">Cliente (ID)</Label>
+             
               <Input
-                id="clienteId"
-                value={clienteId}
-                onChange={(e) => setClienteId(e.target.value)}
-              />
+  id="clienteId"
+  type="text"
+  inputMode="numeric"
+  value={clienteId}
+  onChange={(e) => {
+    const valor = e.target.value.replace(/\D/g, "");
+    setClienteId(valor === "" ? "1" : valor);
+  }}
+/>
             </div>
             <div className="space-y-2">
               <Label htmlFor="cupon">Código de cupón (opcional)</Label>
@@ -110,9 +117,7 @@ export function CrearPedidoForm() {
               />
             </div>
           </div>
-
           <Separator />
-
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>Líneas del pedido</Label>
@@ -120,7 +125,6 @@ export function CrearPedidoForm() {
                 <Plus className="mr-1 h-4 w-4" /> Agregar línea
               </Button>
             </div>
-
             {lineas.map((linea, index) => (
               <div key={index} className="flex items-end gap-3">
                 <div className="flex-1 space-y-1">
@@ -142,23 +146,30 @@ export function CrearPedidoForm() {
                       </option>
                     ))}
                   </select>
+
                 </div>
+
                 <div className="w-24 space-y-1">
                   <span className="text-xs text-muted-foreground">Cantidad</span>
-                  <Input
-                    type="number"
-                    value={linea.cantidad}
-                    onChange={(e) =>
-                      actualizarLinea(
-                        index,
-                        linea.productoId,
-                        parseInt(e.target.value)
-                      )
-                    }
-                  />
+              
+              <Input
+  type="text"
+  inputMode="numeric"
+  value={linea.cantidad}
+  onChange={(e) => {
+    const valor = e.target.value.replace(/\D/g, "");
+
+    actualizarLinea(
+      index,
+      linea.productoId,
+      valor === "" ? 1 : Number(valor)
+    );
+  }}
+/>
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
-                  {linea.precioUnitario * linea.cantidad}
+                  {/* {linea.precioUnitario * linea.cantidad} */}
+                  {formatearMoneda(linea.precioUnitario * linea.cantidad)}
                 </div>
                 <Button
                   variant="ghost"
@@ -170,27 +181,46 @@ export function CrearPedidoForm() {
               </div>
             ))}
           </div>
-
+           {!lineasValidas && (
+            <p className="text-sm text-red-600">
+              Todas las lineas deben tener una cantidad mayor que cero.
+            </p>
+          )}
           <Separator />
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="porcentaje">
                 % de descuento del cupón (para estimar)
               </Label>
-              <Input
-                id="porcentaje"
-                type="number"
-                value={porcentajeCupon}
-                onChange={(e) => setPorcentajeCupon(e.target.value)}
-              />
+            
+         <Input
+  id="porcentaje"
+  type="text"
+  inputMode="numeric"
+  value={porcentajeCupon}
+  onChange={(e) => {
+    const valor = e.target.value.replace(/\D/g, "");
+
+    if (valor === "") {
+      setPorcentajeCupon("0");
+      return;
+    }
+
+    const porcentaje = Math.min(100, Number(valor));
+
+    setPorcentajeCupon(porcentaje.toString());
+  }}
+/>
             </div>
           </div>
-
-          <Button onClick={enviar}>Confirmar y cobrar pedido</Button>
+         
+          <Button 
+          onClick={enviar} 
+          disabled={enviando || !lineasValidas}>
+  {enviando ? "Procesando..." : "Confirmar y cobrar pedido"}
+</Button>
         </CardContent>
       </Card>
-
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -206,7 +236,6 @@ export function CrearPedidoForm() {
             </div>
           </CardContent>
         </Card>
-
         {pedido && (
           <Card>
             <CardHeader>
@@ -241,7 +270,6 @@ export function CrearPedidoForm() {
     </div>
   );
 }
-
 function Row({
   label,
   value,

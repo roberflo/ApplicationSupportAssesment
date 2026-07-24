@@ -31,14 +31,23 @@ export function ReporteVentas() {
   const [cargando, setCargando] = useState(false);
 
   async function generar() {
+    if (cargando) return;
+
     setCargando(true);
-    const data = await obtenerReporteVentas(desde, hasta);
-    setFilas(data);
-    setCargando(false);
+
+    try {
+      const data = await obtenerReporteVentas(desde, hasta);
+      setFilas(data);
+    } finally {
+      setCargando(false);
+    }
   }
 
   // Total general de todas las ventas del rango.
   const totalGeneral = filas.reduce((acc, f) => acc + f.Total, 0);
+
+  // Evita renderizar miles de filas al mismo tiempo.
+  const filasMostradas = filas.slice(0, 100);
 
   return (
     <Card>
@@ -49,6 +58,7 @@ export function ReporteVentas() {
           cientos de miles de filas.
         </CardDescription>
       </CardHeader>
+
       <CardContent className="space-y-6">
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-2">
@@ -60,6 +70,7 @@ export function ReporteVentas() {
               onChange={(e) => setDesde(e.target.value)}
             />
           </div>
+
           <div className="space-y-2">
             <Label htmlFor="hasta">Hasta</Label>
             <Input
@@ -69,8 +80,9 @@ export function ReporteVentas() {
               onChange={(e) => setHasta(e.target.value)}
             />
           </div>
+
           <Button onClick={generar} disabled={cargando}>
-            {cargando ? "Generando…" : "Generar reporte"}
+            {cargando ? "Generando..." : "Generar reporte"}
           </Button>
         </div>
 
@@ -80,10 +92,17 @@ export function ReporteVentas() {
               <span className="text-sm text-muted-foreground">
                 {filas.length} pedidos en el rango
               </span>
+
               <span className="text-lg font-semibold">
                 Total: {formatearMoneda(totalGeneral)}
               </span>
             </div>
+
+            {filas.length > 100 && (
+              <p className="text-sm text-muted-foreground">
+                Mostrando los primeros 100 pedidos de {filas.length} encontrados.
+              </p>
+            )}
 
             <Table>
               <TableHeader>
@@ -94,14 +113,20 @@ export function ReporteVentas() {
                   <TableHead className="text-right">Total</TableHead>
                 </TableRow>
               </TableHeader>
+
               <TableBody>
-                {filas.map((fila, index) => (
-                  <TableRow key={index}>
-                    <TableCell className="font-medium">{fila.PedidoId}</TableCell>
+                {filasMostradas.map((fila) => (
+                  <TableRow key={fila.PedidoId}>
+                    <TableCell className="font-medium">
+                      {fila.PedidoId}
+                    </TableCell>
+
                     <TableCell>{fila.Cliente}</TableCell>
+
                     <TableCell className="text-right">
                       {fila.CantidadArticulos}
                     </TableCell>
+
                     <TableCell className="text-right">
                       {formatearMoneda(fila.Total)}
                     </TableCell>
