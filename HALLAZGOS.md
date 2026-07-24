@@ -138,6 +138,20 @@
 - **Regresiones / efectos colaterales:**
   No se identifican regresiones. El sistema ahora maneja entradas incompletas de forma controlada y evita errores inesperados.
 
+### TICK-204 — Optimizacion del reporte de ventas · commit "<6c7332ba7e4f9006081e60ca8e666da61e5bafd2>"
+
+- **Sintoma:**
+  La generacion del reporte de ventas presentaba un rendimiento deficiente cuando existian grandes volumenes de pedidos, ya que por cada pedido se ejecutaban consultas adicionales para obtener el cliente y las lineas del pedido.
+
+- **Causa raiz:**
+  "ReporteService.cs" — El metodo "GenerarReporteVentas()" implementaba el patron **N+1**, realizando consultas repetitivas dentro de un ciclo ("foreach"), incrementando innecesariamente los accesos a la base de datos.
+
+- **Correccion:**
+  Se reemplazo la logica basada en multiples consultas por una unica consulta utilizando "JOIN" y agregaciones. De esta forma se recupera toda la informacion necesaria en una sola operacion contra la base de datos, manteniendo el mismo resultado funcional y mejorando el rendimiento.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. El reporte conserva la misma informacion, pero reduce significativamente la cantidad de consultas ejecutadas sobre la base de datos.
+
   ### TICK-205 — Manejo incorrecto de errores en la pasarela de pago · commit "<45fadca5c04df3e35d439c83daf4afe97c395bbf>"
 
 - **Sintoma:**
