@@ -282,7 +282,7 @@
 
 - **Regresiones / efectos colaterales:**
   No se identificaron regresiones. La visualizacion del inventario es mas precisa y permite detectar productos con pocas unidades disponibles.
-  
+
   ### TICK-309 — Validacion de cantidades en la creacion de pedidos · commit "<hash>"
 
 - **Sintoma:**
@@ -296,3 +296,48 @@
 
 - **Regresiones / efectos colaterales:**
   No se identificaron regresiones. El formulario ahora solo permite confirmar pedidos con cantidades validas y evita calculos inconsistentes del total estimado.
+
+  ## Parte 4 — Tope de descuento
+
+- **Dónde lo puse y por qué:**
+  La regla se implementó en `PedidoService.cs`, dentro de la lógica de creación del pedido, inmediatamente después de calcular el descuento del cupón. Se eligió este lugar porque el límite de descuento es una regla de negocio y debe aplicarse a todos los pedidos, independientemente del cliente o interfaz que consuma la API. Además, cuando el descuento supera los $15.00, se registra un mensaje mediante `Console.WriteLine` para dejar constancia del ajuste realizado y facilitar su revisión por el área de soporte.
+
+- **Cómo lo probaría:**
+  Propondría una prueba unitaria con un pedido cuyo descuento calculado supere los $15.00 (por ejemplo, un subtotal de $100.00 con un cupón del 30%), verificando que el descuento aplicado sea exactamente $15.00. También agregaría una segunda prueba con un descuento menor al límite (por ejemplo, un subtotal de $50.00 con un cupón del 10%) para comprobar que el descuento se aplique normalmente sin ser modificado.
+
+  ## Parte 5 — Comunicación
+
+- **RCA (equipo técnico):**
+  **Causa:** El bloque `catch` del proceso de cobro asignaba el estado **Pagado** al pedido cuando la pasarela de pago lanzaba una excepción, aunque el cobro no se hubiera realizado. 
+
+  **Impacto:** Se podían registrar pedidos como pagados sin una transacción exitosa, generando inconsistencias en el sistema y posibles problemas para soporte y contabilidad. 
+
+  **Corrección:** Se modificó el manejo de errores para que, si el cobro falla, el pedido permanezca en estado **Pendiente** hasta que pueda procesarse nuevamente.
+
+   **Acción preventiva:** Incorporar pruebas unitarias para los escenarios de pago aprobado, rechazado y con excepción, además de revisar que los cambios de estado del pedido siempre correspondan al resultado real de la pasarela de pago.
+
+- **Mensaje a negocio:**
+  Detectamos que, en algunos casos donde el servicio de pago presentaba un error, el sistema marcaba el pedido como pagado aunque el cobro no se hubiera completado. Se corrigió este comportamiento para que el estado del pedido refleje correctamente el resultado del pago. A partir de ahora, solo los pedidos con un cobro confirmado aparecerán como pagados, mejorando la confiabilidad de la información.
+
+ ## Frontend Parte 6 — Soporte de frontend
+
+### Validación de entradas numéricas en la creación de pedidos ·"
+
+- **Síntoma:**
+  El formulario de creación de pedidos permitía ingresar valores inválidos en los campos numéricos, como cantidades negativas, valores decimales y porcentajes de descuento fuera del rango esperado. Esto podía provocar errores de validación, cálculos incorrectos o solicitudes inválidas hacia la API.
+
+- **Causa raíz:**
+  `frontend/components/crear-pedido-form.tsx` — Los campos numéricos dependían principalmente del atributo `type="number"` y no realizaban validaciones suficientes sobre los datos ingresados antes de enviarlos al backend.
+
+- **Corrección aplicada:**
+  Se reforzó la validación del lado del cliente para reducir el ingreso de datos inválidos:
+  - Se agregaron restricciones para los campos **Cliente (ID)**, **Cantidad** y **% de descuento** utilizando valores mínimos, pasos enteros y validaciones adicionales durante la captura de datos.
+  - Se evita el ingreso de caracteres no válidos para los campos numéricos.
+  - Se valida que las cantidades sean mayores que cero antes de permitir el envío del formulario.
+  - El botón **"Confirmar y cobrar pedido"** permanece deshabilitado mientras existan cantidades inválidas o durante el procesamiento de la solicitud, evitando envíos incorrectos o duplicados.
+
+- **Resultado:**
+  El formulario realiza una validación previa de los datos ingresados antes de enviarlos a la API, disminuyendo errores de captura y evitando solicitudes con información inconsistente.
+
+- **Riesgo de regresión:**
+  Bajo. Los cambios se limitaron a la validación del formulario y no modifican la lógica de negocio ni el funcionamiento de la API.

@@ -95,11 +95,17 @@ async function enviar() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="clienteId">Cliente (ID)</Label>
+             
               <Input
-                id="clienteId"
-                value={clienteId}
-                onChange={(e) => setClienteId(e.target.value)}
-              />
+  id="clienteId"
+  type="text"
+  inputMode="numeric"
+  value={clienteId}
+  onChange={(e) => {
+    const valor = e.target.value.replace(/\D/g, "");
+    setClienteId(valor === "" ? "1" : valor);
+  }}
+/>
             </div>
             <div className="space-y-2">
               <Label htmlFor="cupon">Código de cupón (opcional)</Label>
@@ -145,21 +151,21 @@ async function enviar() {
 
                 <div className="w-24 space-y-1">
                   <span className="text-xs text-muted-foreground">Cantidad</span>
-                <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={linea.cantidad}
-                    onChange={(e) => {
-                      const cantidad = Number(e.target.value);
+              
+              <Input
+  type="text"
+  inputMode="numeric"
+  value={linea.cantidad}
+  onChange={(e) => {
+    const valor = e.target.value.replace(/\D/g, "");
 
-                      actualizarLinea(
-                        index,
-                        linea.productoId,
-                        Number.isNaN(cantidad) ? 0 : Math.trunc(cantidad)
-                      );
-                    }}
-                  />
+    actualizarLinea(
+      index,
+      linea.productoId,
+      valor === "" ? 1 : Number(valor)
+    );
+  }}
+/>
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
                   {/* {linea.precioUnitario * linea.cantidad} */}
@@ -186,15 +192,28 @@ async function enviar() {
               <Label htmlFor="porcentaje">
                 % de descuento del cupón (para estimar)
               </Label>
-              <Input
-                id="porcentaje"
-                type="number"
-                value={porcentajeCupon}
-                onChange={(e) => setPorcentajeCupon(e.target.value)}
-              />
+            
+         <Input
+  id="porcentaje"
+  type="text"
+  inputMode="numeric"
+  value={porcentajeCupon}
+  onChange={(e) => {
+    const valor = e.target.value.replace(/\D/g, "");
+
+    if (valor === "") {
+      setPorcentajeCupon("0");
+      return;
+    }
+
+    const porcentaje = Math.min(100, Number(valor));
+
+    setPorcentajeCupon(porcentaje.toString());
+  }}
+/>
             </div>
           </div>
-          {/* <Button onClick={enviar}>Confirmar y cobrar pedido</Button> */}
+         
           <Button 
           onClick={enviar} 
           disabled={enviando || !lineasValidas}>

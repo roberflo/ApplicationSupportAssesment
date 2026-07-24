@@ -8,7 +8,7 @@ namespace MercadoVerde.Application.Services;
 public class PedidoService
 {
     private const decimal TasaImpuesto = 0.13m; // IVA 13%
-
+    private const decimal DescuentoMaximo = 15m; // NUEVA IMPLEMENTACION: Tasa máxima de descuento por cupón (15%)
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
     private readonly IPasarelaPagoService _pasarela;
@@ -59,22 +59,23 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            // if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
-            // {
-            //     descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
-            // }
             if (cupon != null &&
-                cupon.Activo &&
-                cupon.FechaExpiracionUtc >= DateTime.UtcNow)
-            {
-                descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
-            }
+                    cupon.Activo &&
+                    cupon.FechaExpiracionUtc >= DateTime.UtcNow)
+                {
+                    descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+
+                    if (descuento > DescuentoMaximo)
+                    {
+                        descuento = DescuentoMaximo;
+
+                        Console.WriteLine(
+                            $"INFO: El cupon '{cupon.Codigo}' alcanzo el descuento maximo de ${DescuentoMaximo:0.00}.");
+                    }
+                }
         }
 
         // 3) Calcular impuesto y total
-        // decimal impuesto = subtotal * TasaImpuesto;
-        // decimal total = subtotal - descuento + impuesto;
-
         // CORRECCION FERNANDO URBINA: El impuesto debe calcularse sobre (subtotal - descuento)
             decimal baseImponible = subtotal - descuento;
             decimal impuesto = baseImponible * TasaImpuesto;
@@ -97,7 +98,7 @@ public class PedidoService
         catch
         {
             // El cobro falló por indisponibilidad del proveedor.
-           // pedido.Estado = EstadoPedido.Pagado;
+         
              pedido.Estado = EstadoPedido.Pendiente;
         }
 
@@ -109,10 +110,6 @@ public class PedidoService
         GenerarLineaComprobante(pedido);
 
         // 7) Persistir el pedido
-        // _db.Pedidos.Add(pedido);
-        // _db.SaveChanges();
-
-        // return pedido;
         // MODIFICACION FERNANDO URBINA: Se agrega try/catch para capturar errores de persistencia y poder hacer rollback si algo falla.
         _db.Pedidos.Add(pedido);
 
@@ -129,11 +126,6 @@ public class PedidoService
     }
 
     // Envía el comprobante por correo. El email del cliente puede no estar registrado.
-    // public string GenerarLineaComprobante(Pedido pedido)
-    // {
-    //     var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-    //     return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
-    // }
     public string GenerarLineaComprobante(Pedido pedido)
 {
     var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
