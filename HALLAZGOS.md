@@ -181,3 +181,48 @@
   No se identifican regresiones funcionales. La busqueda mantiene el mismo comportamiento esperado y elimina el riesgo de inyeccion SQL al procesar entradas no confiables.
 
   ## Parte 3 — Correcciones Anexo B
+  ### TICK-301 — Correccion de vulnerabilidad XSS en el buscador · commit "<bb30f86c3e2facb693cbf361232389fd2faa417b>"
+
+- **Sintoma:**
+
+  El buscador del panel renderizaba contenido HTML ingresado por el usuario o almacenado en el nombre de un producto. Esto permitia la ejecucion de codigo HTML/JavaScript, representando una vulnerabilidad de Cross-Site Scripting (XSS).
+
+- **Causa raiz:**
+
+  "frontend/components/buscador-productos.tsx" — Se utilizaba "dangerouslySetInnerHTML" para renderizar el termino buscado y el nombre de los productos sin realizar un escape del contenido.
+
+- **Correccion:**
+
+  Se eliminaron los usos de "dangerouslySetInnerHTML" y se reemplazaron por renderizado mediante JSX utilizando expresiones de React ("{termino}" y "{p.Nombre}"), permitiendo que React escape automaticamente el contenido y lo muestre como texto.
+
+- **Regresiones / efectos colaterales:**
+
+  No se identifican regresiones funcionales. El buscador mantiene el mismo comportamiento visual, eliminando el riesgo de ejecucion de contenido HTML o JavaScript.
+
+  ### TICK-302 — Correccion del calculo y formato de montos · commit "<ac5abc041706b80da41fdc403afe0f9dcda35da3>"
+
+- **Sintoma:**
+  En la pantalla de creacion de pedidos algunos subtotales se mostraban con decimales excesivos (por ejemplo, "149.70000000000002") y el total estimado mostrado por el panel no coincidia con el calculado por la API.
+
+- **Causa raiz:**
+  "frontend/lib/money.ts" — El calculo del total aplicaba el impuesto antes del descuento, generando diferencias respecto a la logica implementada en el backend. Ademas, "frontend/components/crear-pedido-form.tsx" mostraba los subtotales sin aplicar formato monetario.
+
+- **Correccion:**
+  Se modifico el calculo para aplicar primero el descuento y posteriormente el impuesto, manteniendo la misma logica del backend. Adicionalmente, se utilizo la funcion "formatearMoneda()" para presentar los subtotales con formato de moneda y eliminar errores de representacion decimal.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. Los montos presentados en el panel coinciden con los calculados por la API y se muestran correctamente formateados.
+
+  ### TICK-303 — Prevencion de pedidos duplicados por doble envio · commit "<hash>"
+
+- **Sintoma:**
+  Al confirmar un pedido, si el usuario hacia clic varias veces sobre el boton mientras la solicitud aun estaba en proceso, se enviaban multiples peticiones a la API, generando pedidos duplicados y descuentos de inventario adicionales.
+
+- **Causa raiz:**
+  "frontend/components/crear-pedido-form.tsx" — La funcion "enviar()" no verificaba si ya existia una solicitud en curso y el boton permanecia habilitado durante el procesamiento, permitiendo multiples envios consecutivos.
+
+- **Correccion:**
+  Se incorporo una validacion para impedir la ejecucion de "enviar()" cuando ya existe una operacion en proceso ("if (enviando) return;"). Ademas, el boton de confirmacion se deshabilita mientras la solicitud esta activa y muestra un indicador de procesamiento para evitar envios duplicados.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. El usuario unicamente puede enviar una solicitud a la vez y el boton vuelve a habilitarse al finalizar el proceso, incluso si ocurre un error.

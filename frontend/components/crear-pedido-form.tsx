@@ -66,8 +66,25 @@ export function CrearPedidoForm() {
     Number(porcentajeCupon)
   );
 
-  async function enviar() {
-    setEnviando(true);
+  // async function enviar() {
+  //   setEnviando(true);
+  //   const creado = await crearPedido({
+  //     ClienteId: Number(clienteId),
+  //     CodigoCupon: codigoCupon || null,
+  //     Lineas: lineas.map((l) => ({
+  //       ProductoId: l.productoId,
+  //       Cantidad: l.cantidad,
+  //     })),
+  //   });
+  //   setPedido(creado);
+  //   setEnviando(false);
+  // }
+async function enviar() {
+  if (enviando) return;
+
+  setEnviando(true);
+
+  try {
     const creado = await crearPedido({
       ClienteId: Number(clienteId),
       CodigoCupon: codigoCupon || null,
@@ -76,10 +93,12 @@ export function CrearPedidoForm() {
         Cantidad: l.cantidad,
       })),
     });
+
     setPedido(creado);
+  } finally {
     setEnviando(false);
   }
-
+}
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <Card>
@@ -188,7 +207,10 @@ export function CrearPedidoForm() {
             </div>
           </div>
 
-          <Button onClick={enviar}>Confirmar y cobrar pedido</Button>
+          {/* <Button onClick={enviar}>Confirmar y cobrar pedido</Button> */}
+          <Button onClick={enviar} disabled={enviando}>
+  {enviando ? "Procesando..." : "Confirmar y cobrar pedido"}
+</Button>
         </CardContent>
       </Card>
 
