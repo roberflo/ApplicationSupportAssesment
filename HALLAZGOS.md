@@ -91,7 +91,7 @@
 
   ## Parte 3 — Correcciones
 
-### TICK-202 — Cálculo incorrecto de impuestos y vigencia de cupones · commit `<hash>`
+### TICK-202 — Cálculo incorrecto de impuestos y vigencia de cupones · commit `<2f5c4b7efd3c90143edaaf04240c18d7bd3da1fa>`
 
 - **Síntoma:**
   En pedidos con un cupón válido, el impuesto se calculaba sobre el subtotal completo, generando un total mayor al esperado. Además, la vigencia del cupón dependía de la hora local del servidor.
