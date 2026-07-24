@@ -213,7 +213,7 @@
 - **Regresiones / efectos colaterales:**
   No se identifican regresiones funcionales. Los montos presentados en el panel coinciden con los calculados por la API y se muestran correctamente formateados.
 
-  ### TICK-303 — Prevencion de pedidos duplicados por doble envio · commit "<hash>"
+  ### TICK-303 — Prevencion de pedidos duplicados por doble envio · commit "<72a10c8c4cb252b11a45176f30985cfb1e1027ef>"
 
 - **Sintoma:**
   Al confirmar un pedido, si el usuario hacia clic varias veces sobre el boton mientras la solicitud aun estaba en proceso, se enviaban multiples peticiones a la API, generando pedidos duplicados y descuentos de inventario adicionales.
