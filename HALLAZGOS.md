@@ -226,3 +226,31 @@
 
 - **Regresiones / efectos colaterales:**
   No se identifican regresiones funcionales. El usuario unicamente puede enviar una solicitud a la vez y el boton vuelve a habilitarse al finalizar el proceso, incluso si ocurre un error.
+
+### TICK-304 — Optimizacion de la visualizacion del reporte de ventas · commit "<d2e4cec6c21d6e273060c032668c24acfe98aee9>"
+
+- **Sintoma:**
+  Al generar el reporte de ventas con un rango que contenia una gran cantidad de pedidos, la interfaz tardaba demasiado en responder e incluso podia dejar el navegador sin respuesta debido al renderizado de todas las filas del reporte.
+
+- **Causa raiz:**
+  "frontend/components/reporte-ventas.tsx" intentaba renderizar todos los registros recibidos de la API en una sola operacion, provocando un alto consumo de recursos cuando el volumen de datos era muy grande.
+
+- **Correccion:**
+  Se limito la cantidad de filas renderizadas en la tabla a los primeros 100 registros, se agrego un mensaje indicando que solo se muestran los primeros resultados cuando el reporte supera ese limite y se mejoro el manejo de la generacion del reporte evitando solicitudes simultaneas mientras una consulta se encuentra en proceso.
+
+- **Regresiones / efectos colaterales:**
+  No se identificaron regresiones. El reporte mantiene el calculo del total general y mejora la capacidad de respuesta de la interfaz al trabajar con grandes volumenes de informacion.
+
+  ### TICK-305 — Manejo de errores de la API en el panel · commit "<ab83df751b2c00034a2f3f79c06c116db1e1a40d>"
+
+- **Sintoma:**
+  Cuando la API no estaba disponible o devolvia un error, el buscador de productos, el reporte de ventas y la creacion de pedidos no informaban el problema al usuario. En algunos casos se mostraban "0 resultados" o una pantalla vacia, dando la impresion de que no existian datos.
+
+- **Causa raiz:**
+  "frontend/lib/api.ts" ocultaba los errores devolviendo colecciones vacias o sin validar respuestas HTTP fallidas. Ademas, los componentes no capturaban las excepciones para informar al usuario cuando ocurria un error durante la comunicacion con la API.
+
+- **Correccion:**
+  Se modifico "api.ts" para validar las respuestas HTTP y propagar las excepciones cuando ocurre un error. Tambien se actualizaron los componentes del buscador, reporte de ventas y creacion de pedidos para capturar esas excepciones y mostrar un mensaje de error claro al usuario en lugar de simular que no habia informacion disponible.
+
+- **Regresiones / efectos colaterales:**
+  No se identificaron regresiones. El comportamiento normal se mantiene cuando la API responde correctamente y ahora los errores de comunicacion son visibles para el usuario.

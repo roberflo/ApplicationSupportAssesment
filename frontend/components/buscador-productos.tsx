@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import { buscarProductos } from "@/lib/api";
@@ -24,7 +24,10 @@ export function BuscadorProductos() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
 
-  // Búsqueda "mientras escribes": se dispara con cada cambio del término.
+  // Identifica la ultima busqueda realizada.
+  const busquedaActual = useRef(0);
+
+  // Busqueda mientras se escribe con debounce.
   useEffect(() => {
     if (!termino) {
       setResultados([]);
@@ -33,60 +36,93 @@ export function BuscadorProductos() {
       return;
     }
 
-    async function cargarProductos() {
+    const idBusqueda = ++busquedaActual.current;
+
+    const timeout = setTimeout(async () => {
       setCargando(true);
       setError("");
 
       try {
         const productos = await buscarProductos(termino);
+
+        // Ignora respuestas de busquedas anteriores.
+        if (idBusqueda !== busquedaActual.current) {
+          return;
+        }
+
         setResultados(productos);
         setBuscado(true);
       } catch {
+        if (idBusqueda !== busquedaActual.current) {
+          return;
+        }
+
         setResultados([]);
         setBuscado(true);
-        setError("No fue posible obtener los productos. Verifique la conexión con la API.");
+        setError(
+          "No fue posible obtener los productos. Verifique la conexion con la API."
+        );
       } finally {
-        setCargando(false);
+        if (idBusqueda === busquedaActual.current) {
+          setCargando(false);
+        }
       }
-    }
+    }, 300);
 
-    cargarProductos();
+    return () => clearTimeout(timeout);
   }, [termino]);
 
   async function ejecutarBusqueda() {
+    const idBusqueda = ++busquedaActual.current;
+
     setCargando(true);
     setError("");
 
     try {
       const productos = await buscarProductos(termino);
+
+      if (idBusqueda !== busquedaActual.current) {
+        return;
+      }
+
       setResultados(productos);
       setBuscado(true);
     } catch {
+      if (idBusqueda !== busquedaActual.current) {
+        return;
+      }
+
       setResultados([]);
       setBuscado(true);
-      setError("No fue posible obtener los productos. Verifique la conexión con la API.");
+      setError(
+        "No fue posible obtener los productos. Verifique la conexion con la API."
+      );
     } finally {
-      setCargando(false);
+      if (idBusqueda === busquedaActual.current) {
+        setCargando(false);
+      }
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Buscador de catálogo</CardTitle>
+        <CardTitle>Buscador de catalogo</CardTitle>
         <CardDescription>
-          Busca productos por nombre, igual que el catálogo público de la tienda.
+          Busca productos por nombre, igual que el catalogo publico de la tienda.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
         <div className="flex gap-2">
           <Input
-            placeholder="Ej. mouse, teclado, monitor…"
+            placeholder="Ej. mouse, teclado, monitor..."
             value={termino}
             onChange={(e) => setTermino(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") ejecutarBusqueda();
+              if (e.key === "Enter") {
+                ejecutarBusqueda();
+              }
             }}
           />
 
