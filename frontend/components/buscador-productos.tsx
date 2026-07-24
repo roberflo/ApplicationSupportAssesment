@@ -159,9 +159,24 @@ export function BuscadorProductos() {
                     </p>
                   </div>
 
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
+                  {/* <Badge variant={p.Stock > 0 ? "success" : "warning"}>
                     {p.Stock} en stock
-                  </Badge>
+                  </Badge> */}
+                  <Badge
+  variant={
+    p.Stock > 5
+      ? "success"
+      : p.Stock > 0
+      ? "warning"
+      : "destructive"
+  }
+>
+  {p.Stock > 5
+    ? `${p.Stock} en stock`
+    : p.Stock > 0
+    ? `${p.Stock} - Stock bajo`
+    : "Sin stock"}
+</Badge>
                 </div>
               ))}
             </div>

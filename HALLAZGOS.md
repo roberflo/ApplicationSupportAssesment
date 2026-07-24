@@ -254,3 +254,31 @@
 
 - **Regresiones / efectos colaterales:**
   No se identificaron regresiones. El comportamiento normal se mantiene cuando la API responde correctamente y ahora los errores de comunicacion son visibles para el usuario.
+
+  ### TICK-307 — Busqueda estable durante la escritura · commit "<b47f88c699c4fbe61e5ca7844683f1f75b46f395>"
+
+- **Sintoma:**
+  Al escribir rapidamente en el buscador se realizaban multiples consultas a la API y, en ocasiones, se mostraban resultados correspondientes a una busqueda anterior en lugar del texto actual ingresado por el usuario.
+
+- **Causa raiz:**
+  "frontend/components/buscador-productos.tsx" ejecutaba una consulta por cada cambio en el campo de busqueda sin esperar a que el usuario terminara de escribir. Ademas, las respuestas de consultas anteriores podian llegar despues y sobrescribir los resultados mas recientes.
+
+- **Correccion:**
+  Se implemento un debounce para reducir la cantidad de consultas enviadas mientras el usuario escribe y se agrego un identificador de busqueda para descartar respuestas desactualizadas, asegurando que solo la ultima consulta actualice la interfaz.
+
+- **Regresiones / efectos colaterales:**
+  No se identificaron regresiones. Se redujo la cantidad de solicitudes a la API y los resultados mostrados corresponden siempre a la ultima busqueda realizada.
+
+  ### TICK-308 — Indicador de stock bajo en el catalogo · commit "<hash>"
+
+- **Sintoma:**
+  El catalogo mostraba el indicador "en stock" para cualquier producto con existencias mayores que cero, incluso cuando solo quedaban una o pocas unidades. Esto podia llevar a interpretar que habia disponibilidad suficiente.
+
+- **Causa raiz:**
+  "frontend/components/buscador-productos.tsx" utilizaba una unica condicion para determinar el estado del inventario, considerando cualquier cantidad mayor que cero como disponibilidad normal.
+
+- **Correccion:**
+  Se modifico el indicador de inventario para distinguir entre productos con stock suficiente, stock bajo y sin existencias. Ahora el panel advierte cuando el inventario es reducido, facilitando la identificacion de productos con disponibilidad limitada.
+
+- **Regresiones / efectos colaterales:**
+  No se identificaron regresiones. La visualizacion del inventario es mas precisa y permite detectar productos con pocas unidades disponibles.
