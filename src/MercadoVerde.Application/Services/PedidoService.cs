@@ -59,15 +59,27 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            // if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            // {
+            //     descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+            // }
+            if (cupon != null &&
+                cupon.Activo &&
+                cupon.FechaExpiracionUtc >= DateTime.UtcNow)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+        // decimal impuesto = subtotal * TasaImpuesto;
+        // decimal total = subtotal - descuento + impuesto;
+        
+        // CORRECCION FERNANDO URBINA: El impuesto debe calcularse sobre (subtotal - descuento)
+            decimal baseImponible = subtotal - descuento;
+            decimal impuesto = baseImponible * TasaImpuesto;
+            decimal total = baseImponible + impuesto;
+
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
@@ -97,10 +109,23 @@ public class PedidoService
         GenerarLineaComprobante(pedido);
 
         // 7) Persistir el pedido
-        _db.Pedidos.Add(pedido);
-        _db.SaveChanges();
+        // _db.Pedidos.Add(pedido);
+        // _db.SaveChanges();
 
-        return pedido;
+        // return pedido;
+        // MODIFICACION FERNANDO URBINA: Se agrega try/catch para capturar errores de persistencia y poder hacer rollback si algo falla.
+        _db.Pedidos.Add(pedido);
+
+            try
+            {
+                _db.SaveChanges();
+            }
+            catch
+            {
+                throw;
+            }
+
+            return pedido;
     }
 
     // Envía el comprobante por correo. El email del cliente puede no estar registrado.

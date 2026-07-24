@@ -1,0 +1,108 @@
+# HALLAZGOS — <Fernando_Urbina>
+## Parte 0 — Conozco el sistema
+
+¿Cuál es el flujo completo cuando se crea un pedido (POST /api/pedidos)?
+- Flujo completo al crear un pedido ("POST /api/pedidos"):
+  1. Recepcion del Request: "PedidosController" recibe la solicitud "POST" con la informacion del pedido ("clienteId", "codigoCupon", "lineas" con "productoId" y "cantidad").
+  2. Obtencion y Validacion de Productos: "PedidoService" consulta la base de datos a traves de "TiendaDbContext" / "ProductoRepository" para obtener los datos actualizados de los productos solicitados (precios y stock disponible).
+  3. Calculo de Descuentos y Totales:
+     - Se valida si existe un "codigoCupon" recibido y si esta vigente.
+     - Se calcula el descuento correspondiente (aplicando las reglas de negocio y el tope maximo de $15.00).
+     - Se calcula el subtotal, el IVA (impuestos) sobre el monto con descuento y el total final.
+  4. Procesamiento del Cobro: Se invoca a "PasarelaPagoService" enviando el monto total y los datos del cliente para procesar la transaccion.
+  5. Verificacion del Resultado del Pago: Se evalua si la pasarela aprobo el cobro ("Exito == true") y devolvio una referencia valida.
+  6. Descuento de Inventario: Si el pago fue exitoso, se llama a "InventarioService" para decrementar de forma segura las unidades compradas del stock de cada producto.
+  7. Persistencia del Pedido: Se crea el registro del "Pedido" con sus lineas y estado "Pagado" en "TiendaDbContext", guardando los cambios en PostgreSQL.
+  8. Generacion de Comprobante: Se genera la linea de comprobante/facturacion asociada al cliente ("GenerarLineaComprobante").
+  9. Respuesta al Cliente: "PedidosController" responde con un codigo "201 Created" (o "200 OK") entregando los datos del pedido procesado.
+
+¿Qué servicios participan y de qué se encarga cada uno?
+- Servicios que participan y sus responsabilidades:
+  - "PedidosController" ("MercadoVerde.WebApi"): Expone el endpoint HTTP REST, valida el DTO de entrada, gestiona las excepciones de la peticion y devuelve la respuesta HTTP adecuada.
+  - "PedidoService" ("MercadoVerde.Application"): Orquesta todo el flujo de negocio: coordina la validacion de cupones, el calculo de importes e impuestos, la llamada al cobro y la creacion de la orden.
+  - "InventarioService" ("MercadoVerde.Application"): Se encarga de la gestion del stock (verificar disponibilidad y descontar existencias en la base de datos).
+  - "PasarelaPagoService" ("MercadoVerde.Infrastructure"): Simula la integracion con la pasarela de pagos externa, procesando la transaccion y devolviendo el estado de aprobacion y numero de referencia.
+  - "ProductoRepository" / "TiendaDbContext" ("MercadoVerde.Infrastructure"): Capa de acceso a datos que ejecuta las consultas LINQ y operaciones sobre PostgreSQL mediante Entity Framework Core.
+
+¿Dónde vive la lógica de cobro, la de inventario y la de impuestos?
+- Ubicacion de la logica de negocio:
+  - Logica de Cobro: Reside en "PasarelaPagoService.cs" (ejecucion y simulacion del pago) y es consumida/evaluada por "PedidoService.cs".
+  - Logica de Inventario: Reside en "InventarioService.cs" (actualizacion y descuento de stock).
+  - Logica de Impuestos: Reside dentro de "PedidoService.cs" (en la formula que calcula el subtotal, aplica descuentos y determina el IVA proporcional).
+
+  ## Parte 1 — Triage y priorizacion
+
+| Orden | Ticket | Severidad / Impacto | Urgencia | Contencion inmediata | Escalo a |
+|-------|--------|---------------------|----------|----------------------|----------|
+| 1 | TICK-205 (Cobro sin dinero en pasarela) | Critica. Riesgo financiero directo: se entregan productos marcados como "Pagado" sin que el dinero haya ingresado a la cuenta. | Inmediata. Cada minuto que el sistema siga operando asi puede resultar en perdidas monetarias irreversibles. | Forzar una validacion sincrona obligatoria del estado del pago antes de marcar el pedido como pagado. Si el pago falla o no devuelve referencia, marcar automaticamente como Rechazado o Pendiente. | Equipo de Finanzas / Conciliacion y Lider Tecnico de Backend. |
+
+| 2 | TICK-201 (Sobreventa de stock a -1) | Alta. Inconsistencia de datos en la BD e impacto operativo con clientes por promesas de entrega incumplidas. | Alta. En campanas masivas el stock se agota rapido y la sobreventa se multiplica en pocos minutos. | Colocar un bloqueo de seguridad en la BD o ajustar temporalmente los productos criticos con stock bajo para evitar que se ejecute la compra si stock <= 0. | Equipo de Logistica / Operaciones de Tienda. |
+
+| 3 | TICK-206 (Buscador con conducta extrana / Seguridad) | Alta. Vulnerabilidad potencial de seguridad (inyeccion SQL o errores de sanitizacion) que expone el sistema a ataques. | Alta. Las vulnerabilidades expuestas en endpoints publicos representan un riesgo activo de explotacion. | Validar y limpiar la entrada del usuario en el parametro termino, restringiendo caracteres especiales antes de construir la consulta LINQ/SQL. | Equipo de Ciberseguridad e Infraestructura. |
+
+| 4 | TICK-203 (Error 500 en pedidos / PROMO50) | Media-Alta. Perdida de ventas e impacto directo en la experiencia de cliente al fallar el checkout con error 500. | Alta. Afecta a la campana activa PROMO50 enviada por Marketing y a clientes con perfiles incompletos. | Agregar guardas de valores nulos (null-checks) en el controlador y en la generacion de comprobantes para responder un error manejado (400 Bad Request) en lugar de caer en 500. | Area de Marketing (para verificar validez de la campana) y Soporte N2. |
+
+| 5 | TICK-202 (Descuentos e impuestos no cuadran) | Media. Inconsistencia en los totales facturados e imprevistos contables al cierre de mes. | Media. El sistema sigue vendiendo, pero los montos difieren de los calculos de Finanzas. | Comunicar al equipo contable la diferencia detectada y verificar de inmediato que los impuestos se esten calculando sobre el subtotal neto (post-descuento) en zona horaria UTC. | Area de Finanzas y Contabilidad. |
+
+| 6 | TICK-204 (Reporte de ventas colgado) | Media-Baja. Afecta unicamente la operatividad interna de Finanzas (no impacta a clientes finales ni compras). | Media. Aunque es incomodo para el usuario interno, la operacion de la tienda no se detiene. | Informar al usuario que limite temporalmente el rango de fechas consultado mientras se aplica la paginacion y optimizacion de la consulta. | Administrador de Base de Datos (DBA). |
+
+## Parte 2 — Hipotesis de causa raiz
+
+### TICK-201 — Vendimos un monitor que no teniamos
+- **Sospecho:** "InventarioService.cs" (metodo DescontarStock / DecrementarStock) y "PedidoService.cs" porque se trata de una condicion de carrera (race condition): el metodo lee el stock actual en memoria (Stock = 1), valida que Stock >= 1 (pasa para ambas peticiones), procesa el pago y luego resta Stock = Stock - 1 en ambas peticiones antes de guardar en BD. Al no existir un bloqueo pesimista en base de datos (SELECT FOR UPDATE), aislamiento de transaccion adecuado ni una actualizacion atomica a nivel de SQL (WHERE Stock >= cantidad), ambas peticiones descuentan el inventario basandose en el mismo valor inicial.
+- **Evidencia:**
+  - "11:48:13.119 INFO [PedidosController] POST /api/pedidos cliente=1 lineas=1 producto=4(Monitor)"
+  - "11:48:13.142 INFO [PedidosController] POST /api/pedidos cliente=2 lineas=1 producto=4(Monitor)"
+  - "11:48:13.160 WARN [Inventario] Producto 4 (Monitor 24") Stock resultante = -1"
+  - Ambas peticiones ocurren con solo 23 milisegundos de diferencia.
+- **Reproduccion:**
+  1. Configurar el stock del Producto 4 en 1 en la BD.
+  2. Usar una herramienta de pruebas de carga (k6, JMeter o scripts paralelos con curl / Task.WhenAll en .NET) para enviar 2 peticiones POST /api/pedidos pidiendo 1 unidad del Producto 4 exactamente al mismo tiempo.
+  3. Verificar que ambas responden 200 OK / 201 Created y que el registro en la BD termina en Stock = -1.
+
+### TICK-203 — Algunos pedidos truenan con error 500
+- **Sospecho:** "PedidoService.GenerarLineaComprobante" (o en "PedidosController") y "PedidoService.CrearPedido" porque falta de guardas contra referencias nulas (null pointer dereference). En "GenerarLineaComprobante" el codigo intenta acceder a alguna propiedad de navegacion o campo que viene nulo para ciertos clientes (por ejemplo, cliente.Email.ToLower() cuando el cliente no tiene correo registrado o cliente es nulo). Para el caso PROMO50, el metodo intenta acceder a propiedades de la entidad Cupon (ej. cupon.Descuento) asumiendo que "_db.Cupones.FirstOrDefault(...)" siempre retorna un objeto, pero cuando el codigo de cupon no existe en la BD o viene desalineado en mayusculas/minusculas, FirstOrDefault retorna null y lanza NullReferenceException al leer sus atributos.
+- **Evidencia:**
+  - "09:31:07 System.NullReferenceException en GenerarLineaComprobante(Pedido pedido) durante la llamada del Cliente 2."
+  - "10:02:55 System.NullReferenceException en CrearPedido(CrearPedidoDto dto) linea 64 al procesar el cupon PROMO50."
+- **Reproduccion:**
+  1. Caso 1: Crear/usar un cliente en la BD con Email = null o datos incompletos y ejecutar POST /api/pedidos asignando ese clienteId.
+  2. Caso 2: Ejecutar POST /api/pedidos enviando "codigoCupon": "PROMO50" cuando dicho codigo no este registrado explicitamente en la tabla de cupones de PostgreSQL.
+
+### TICK-204 — El reporte de ventas se cuelga
+- **Sospecho:** "ReporteService.cs" (o "ReportesController.cs"), en el metodo de consulta de ventas por rango, porque presenta un problema de consulta N+1 / evaluacion en memoria en Entity Framework Core. El servicio esta ejecutando un ".ToList()" prematuro que trae cientos de miles de registros desde PostgreSQL a la memoria de la aplicacion sin filtrar a nivel de base de datos, o esta iterando los pedidos y haciendo una consulta SQL por cada pedido para cargar sus lineas/productos en bucle (falta de ".Include()"), lo que satura la CPU y el I/O.
+- **Evidencia:**
+  - "12:20:44 GET /api/reportes/ventas desde=2026-01-01 hasta=2026-06-02."
+  - "12:21:39 WARN [ReportesController] Respuesta enviada. Duracion: 54.812 s (timeout cliente=30s)."
+- **Reproduccion:**
+  1. Cargar una base de datos de prueba con >50,000 pedidos.
+  2. Realizar la peticion GET /api/reportes/ventas?desde=2026-01-01&hasta=2026-06-02.
+  3. Inspeccionar el tiempo de respuesta y los logs de SQL generados por EF Core para verificar la multiplicacion de consultas.
+
+### TICK-205 — Un pedido quedo "Pagado" pero el dinero nunca entro
+- **Sospecho:** "PedidoService.cs" y "PasarelaPagoService.cs" porque hay un manejo deficiente de excepciones / asignacion incondicional de estado. Al invocar "_pasarelaPago.ProcesarPago(...)", la pasarela devuelve un objeto indicando falla, o lanza un timeout/excepcion tras 5 segundos. En el bloque de codigo de "PedidoService.cs", la logica asigna de manera predeterminada "pedido.Estado = PedidoEstado.Pagado;" antes de comprobar si "resultadoPago.Exito" es verdadero o sin validar que "resultadoPago.Referencia" no sea nula/vacia.
+- **Evidencia:**
+  - "13:05:15 WARN [Conciliacion] Pedido 1190 marcado Pagado pero la pasarela no devolvio referencia."
+  - La llamada tomo 5.5 segundos (13:05:10 a 13:05:15).
+- **Reproduccion:**
+  1. Simular un fallo o timeout en "PasarelaPagoService.cs" para que retorne Exito = false o Referencia = null.
+  2. Enviar un POST /api/pedidos.
+  3. Consultar en la base de datos el pedido generado y confirmar que se guardo erroneamente en estado Pagado.
+
+  ## Parte 3 — Correcciones
+
+### TICK-202 — Cálculo incorrecto de impuestos y vigencia de cupones · commit `<hash>`
+
+- **Síntoma:**
+  En pedidos con un cupón válido, el impuesto se calculaba sobre el subtotal completo, generando un total mayor al esperado. Además, la vigencia del cupón dependía de la hora local del servidor.
+
+- **Causa raíz:**
+  `MercadoVerde.Application/Services/PedidoService.cs`
+  - El impuesto se calculaba sobre `subtotal` en lugar de `subtotal - descuento`.
+  - La fecha de expiración del cupón (`FechaExpiracionUtc`) se comparaba con `DateTime.Now` en lugar de `DateTime.UtcNow`.
+
+- **Corrección:**
+  Se modificó el cálculo para obtener primero la base imponible (`subtotal - descuento`) y calcular el impuesto sobre ese valor. También se cambió la validación de vigencia del cupón para comparar fechas utilizando UTC (`DateTime.UtcNow`) y se validó que el cupón exista antes de acceder a sus propiedades.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. El cálculo del total ahora coincide con las reglas fiscales esperadas y la validación de vigencia es consistente independientemente de la zona horaria del servidor.
