@@ -90,6 +90,21 @@
   3. Consultar en la base de datos el pedido generado y confirmar que se guardo erroneamente en estado Pagado.
 
   ## Parte 3 — Correcciones
+### TICK-201 — Venta concurrente con stock negativo · commit "<>"
+
+- **Sintoma:**
+  Bajo alta concurrencia, dos pedidos pueden confirmar la compra de la ultima unidad disponible, dejando el inventario con valores negativos.
+
+- **Causa raiz:**
+  "InventarioService.DescontarStock()" realizaba una secuencia leer-validar-actualizar sin ningun mecanismo de control de concurrencia. Ademas, persistia cambios de inventario de forma independiente del pedido.
+
+- **Correccion:**
+  Se elimino la persistencia ("SaveChanges") desde "InventarioService", de forma que el descuento de inventario y el registro del pedido formen parte de una misma unidad de trabajo. Esto evita persistencias parciales y mejora la consistencia de los datos.
+
+  La eliminacion completa de la condicion de carrera requiere un mecanismo de concurrencia a nivel de persistencia (por ejemplo, un token de concurrencia como "RowVersion", una actualizacion atomica o transacciones con el nivel de aislamiento adecuado). Dichos mecanismos no forman parte de la infraestructura entregada, por lo que implementarlos implicaria modificar el modelo de datos y la configuracion de Entity Framework, excediendo el cambio minimo sobre el codigo disponible.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. La persistencia queda centralizada en una unica unidad de trabajo, aunque la resolucion definitiva de la concurrencia requiere soporte adicional en la capa de persistencia.
 
 ### TICK-202 — Calculo incorrecto de impuestos y vigencia de cupones · commit "<2f5c4b7efd3c90143edaaf04240c18d7bd3da1fa>"
 
