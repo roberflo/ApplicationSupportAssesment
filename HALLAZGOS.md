@@ -90,7 +90,7 @@
   3. Consultar en la base de datos el pedido generado y confirmar que se guardo erroneamente en estado Pagado.
 
   ## Parte 3 — Correcciones
-### TICK-201 — Venta concurrente con stock negativo · commit "<>"
+### TICK-201 — Venta concurrente con stock negativo · commit "<948bc6685ebe9d023909899ac9b91df19cd8384c>"
 
 - **Sintoma:**
   Bajo alta concurrencia, dos pedidos pueden confirmar la compra de la ultima unidad disponible, dejando el inventario con valores negativos.
@@ -179,3 +179,5 @@
 
 - **Regresiones / efectos colaterales:**
   No se identifican regresiones funcionales. La busqueda mantiene el mismo comportamiento esperado y elimina el riesgo de inyeccion SQL al procesar entradas no confiables.
+
+  ## Parte 3 — Correcciones Anexo B
