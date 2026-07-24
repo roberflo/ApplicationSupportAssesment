@@ -22,29 +22,52 @@ export function BuscadorProductos() {
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [buscado, setBuscado] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
 
-  // Búsqueda "mientras escribes": se dispara con cada cambio del término para
-  // que los resultados se sientan instantáneos.
+  // Búsqueda "mientras escribes": se dispara con cada cambio del término.
   useEffect(() => {
     if (!termino) {
       setResultados([]);
       setBuscado(false);
+      setError("");
       return;
     }
-    setCargando(true);
-    buscarProductos(termino).then((productos) => {
-      setResultados(productos);
-      setBuscado(true);
-      setCargando(false);
-    });
+
+    async function cargarProductos() {
+      setCargando(true);
+      setError("");
+
+      try {
+        const productos = await buscarProductos(termino);
+        setResultados(productos);
+        setBuscado(true);
+      } catch {
+        setResultados([]);
+        setBuscado(true);
+        setError("No fue posible obtener los productos. Verifique la conexión con la API.");
+      } finally {
+        setCargando(false);
+      }
+    }
+
+    cargarProductos();
   }, [termino]);
 
   async function ejecutarBusqueda() {
     setCargando(true);
-    const productos = await buscarProductos(termino);
-    setResultados(productos);
-    setBuscado(true);
-    setCargando(false);
+    setError("");
+
+    try {
+      const productos = await buscarProductos(termino);
+      setResultados(productos);
+      setBuscado(true);
+    } catch {
+      setResultados([]);
+      setBuscado(true);
+      setError("No fue posible obtener los productos. Verifique la conexión con la API.");
+    } finally {
+      setCargando(false);
+    }
   }
 
   return (
@@ -55,6 +78,7 @@ export function BuscadorProductos() {
           Busca productos por nombre, igual que el catálogo público de la tienda.
         </CardDescription>
       </CardHeader>
+
       <CardContent className="space-y-6">
         <div className="flex gap-2">
           <Input
@@ -65,22 +89,23 @@ export function BuscadorProductos() {
               if (e.key === "Enter") ejecutarBusqueda();
             }}
           />
+
           <Button onClick={ejecutarBusqueda} disabled={cargando}>
             <Search className="h-4 w-4" />
           </Button>
         </div>
 
-        {buscado && (
-          <div className="space-y-4">
-            {/* <p
-              className="text-sm text-muted-foreground"
-              dangerouslySetInnerHTML={{
-                __html: `Resultados para <strong>${termino}</strong> — ${resultados.length} producto(s).`,
-              }}
-            /> */}
-            <p className="text-sm text-muted-foreground">
-            Resultados para <strong>{termino}</strong> — {resultados.length} producto(s).
+        {error && (
+          <p className="text-sm text-red-600">
+            {error}
           </p>
+        )}
+
+        {buscado && !error && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Resultados para <strong>{termino}</strong> — {resultados.length} producto(s).
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {resultados.map((p) => (
@@ -89,17 +114,15 @@ export function BuscadorProductos() {
                   className="flex items-center justify-between rounded-lg border p-4"
                 >
                   <div className="space-y-1">
-                    {/* <p
-                      className="font-medium"
-                      dangerouslySetInnerHTML={{ __html: p.Nombre }}
-                    /> */}
                     <p className="font-medium">
                       {p.Nombre}
                     </p>
+
                     <p className="text-sm text-muted-foreground">
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
+
                   <Badge variant={p.Stock > 0 ? "success" : "warning"}>
                     {p.Stock} en stock
                   </Badge>
