@@ -123,7 +123,7 @@
 - **Regresiones / efectos colaterales:**
   No se identifican regresiones. El sistema ahora maneja entradas incompletas de forma controlada y evita errores inesperados.
 
-  ### TICK-205 — Manejo incorrecto de errores en la pasarela de pago · commit "<hash>"
+  ### TICK-205 — Manejo incorrecto de errores en la pasarela de pago · commit "<45fadca5c04df3e35d439c83daf4afe97c395bbf>"
 
 - **Sintoma:**
   Cuando la pasarela de pago fallaba por indisponibilidad, el pedido se registraba incorrectamente con estado "Pagado", aunque el cobro no se hubiera realizado.
@@ -136,3 +136,17 @@
 
 - **Regresiones / efectos colaterales:**
   No se identifican regresiones funcionales. Los pedidos pendientes pueden ser reintentados o revisados posteriormente sin comprometer la integridad de la informacion financiera.
+
+  ### TICK-206 — Vulnerabilidad de inyeccion SQL en la busqueda de productos · commit "<hash>"
+
+- **Sintoma:**
+  El buscador del catalogo permitia que un usuario manipulase la consulta SQL mediante entradas especialmente construidas, pudiendo obtener resultados no autorizados o provocar errores en la ejecucion.
+
+- **Causa raiz:**
+  "MercadoVerde.Infrastructure/Data/ProductoRepository.cs" — La consulta SQL se construia concatenando directamente el texto ingresado por el usuario y se ejecutaba mediante "FromSqlRaw()".
+
+- **Correccion:**
+  Se reemplazo la concatenacion por una consulta parametrizada utilizando "FromSqlInterpolated()", de forma que el termino de busqueda sea tratado como un parametro y no como parte del codigo SQL.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. La busqueda mantiene el mismo comportamiento esperado y elimina el riesgo de inyeccion SQL al procesar entradas no confiables.
