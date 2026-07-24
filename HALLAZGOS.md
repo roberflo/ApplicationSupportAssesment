@@ -1,7 +1,7 @@
 # HALLAZGOS — <Fernando_Urbina>
 ## Parte 0 — Conozco el sistema
 
-¿Cuál es el flujo completo cuando se crea un pedido (POST /api/pedidos)?
+¿Cual es el flujo completo cuando se crea un pedido (POST /api/pedidos)?
 - Flujo completo al crear un pedido ("POST /api/pedidos"):
   1. Recepcion del Request: "PedidosController" recibe la solicitud "POST" con la informacion del pedido ("clienteId", "codigoCupon", "lineas" con "productoId" y "cantidad").
   2. Obtencion y Validacion de Productos: "PedidoService" consulta la base de datos a traves de "TiendaDbContext" / "ProductoRepository" para obtener los datos actualizados de los productos solicitados (precios y stock disponible).
@@ -16,7 +16,7 @@
   8. Generacion de Comprobante: Se genera la linea de comprobante/facturacion asociada al cliente ("GenerarLineaComprobante").
   9. Respuesta al Cliente: "PedidosController" responde con un codigo "201 Created" (o "200 OK") entregando los datos del pedido procesado.
 
-¿Qué servicios participan y de qué se encarga cada uno?
+¿Que servicios participan y de que se encarga cada uno?
 - Servicios que participan y sus responsabilidades:
   - "PedidosController" ("MercadoVerde.WebApi"): Expone el endpoint HTTP REST, valida el DTO de entrada, gestiona las excepciones de la peticion y devuelve la respuesta HTTP adecuada.
   - "PedidoService" ("MercadoVerde.Application"): Orquesta todo el flujo de negocio: coordina la validacion de cupones, el calculo de importes e impuestos, la llamada al cobro y la creacion de la orden.
@@ -24,7 +24,7 @@
   - "PasarelaPagoService" ("MercadoVerde.Infrastructure"): Simula la integracion con la pasarela de pagos externa, procesando la transaccion y devolviendo el estado de aprobacion y numero de referencia.
   - "ProductoRepository" / "TiendaDbContext" ("MercadoVerde.Infrastructure"): Capa de acceso a datos que ejecuta las consultas LINQ y operaciones sobre PostgreSQL mediante Entity Framework Core.
 
-¿Dónde vive la lógica de cobro, la de inventario y la de impuestos?
+¿Donde vive la logica de cobro, la de inventario y la de impuestos?
 - Ubicacion de la logica de negocio:
   - Logica de Cobro: Reside en "PasarelaPagoService.cs" (ejecucion y simulacion del pago) y es consumida/evaluada por "PedidoService.cs".
   - Logica de Inventario: Reside en "InventarioService.cs" (actualizacion y descuento de stock).
@@ -91,18 +91,48 @@
 
   ## Parte 3 — Correcciones
 
-### TICK-202 — Cálculo incorrecto de impuestos y vigencia de cupones · commit `<2f5c4b7efd3c90143edaaf04240c18d7bd3da1fa>`
+### TICK-202 — Calculo incorrecto de impuestos y vigencia de cupones · commit "<2f5c4b7efd3c90143edaaf04240c18d7bd3da1fa>"
 
-- **Síntoma:**
-  En pedidos con un cupón válido, el impuesto se calculaba sobre el subtotal completo, generando un total mayor al esperado. Además, la vigencia del cupón dependía de la hora local del servidor.
+- **Sintoma:**
+  En pedidos con un cupon valido, el impuesto se calculaba sobre el subtotal completo, generando un total mayor al esperado. Ademas, la vigencia del cupon dependia de la hora local del servidor.
 
-- **Causa raíz:**
-  `MercadoVerde.Application/Services/PedidoService.cs`
-  - El impuesto se calculaba sobre `subtotal` en lugar de `subtotal - descuento`.
-  - La fecha de expiración del cupón (`FechaExpiracionUtc`) se comparaba con `DateTime.Now` en lugar de `DateTime.UtcNow`.
+- **Causa raiz:**
+  "MercadoVerde.Application/Services/PedidoService.cs"
+  - El impuesto se calculaba sobre "subtotal" en lugar de "subtotal - descuento".
+  - La fecha de expiracion del cupon ("FechaExpiracionUtc") se comparaba con "DateTime.Now" en lugar de "DateTime.UtcNow".
 
-- **Corrección:**
-  Se modificó el cálculo para obtener primero la base imponible (`subtotal - descuento`) y calcular el impuesto sobre ese valor. También se cambió la validación de vigencia del cupón para comparar fechas utilizando UTC (`DateTime.UtcNow`) y se validó que el cupón exista antes de acceder a sus propiedades.
+- **Correccion:**
+  Se modifico el calculo para obtener primero la base imponible ("subtotal - descuento") y calcular el impuesto sobre ese valor. Tambien se cambio la validacion de vigencia del cupon para comparar fechas utilizando UTC ("DateTime.UtcNow") y se valido que el cupon exista antes de acceder a sus propiedades.
 
 - **Regresiones / efectos colaterales:**
-  No se identifican regresiones funcionales. El cálculo del total ahora coincide con las reglas fiscales esperadas y la validación de vigencia es consistente independientemente de la zona horaria del servidor.
+  No se identifican regresiones funcionales. El calculo del total ahora coincide con las reglas fiscales esperadas y la validacion de vigencia es consistente independientemente de la zona horaria del servidor.
+
+  ### TICK-203 — Validacion de cupones inexistentes y clientes sin correo · commit "<776fc6bed5d2084787b2058f0ad9a344627360f6>"
+
+- **Sintoma:**
+  Al ingresar un codigo de cupon inexistente el sistema lanzaba una "NullReferenceException". Ademas, al generar el comprobante podia producirse otra excepcion si el cliente no tenia correo electronico registrado.
+
+- **Causa raiz:**
+  "MercadoVerde.Application/Services/PedidoService.cs"
+  - Se accedia a las propiedades del cupon sin verificar si la consulta devolvia un registro.
+  - Se invocaba "cliente.Email.ToUpper()" sin validar que el correo existiera.
+
+- **Correccion:**
+  Se agrego una validacion para comprobar que el cupon exista antes de acceder a sus propiedades y se modifico la generacion del comprobante para manejar correctamente clientes sin correo electronico registrado, evitando excepciones por referencias nulas.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones. El sistema ahora maneja entradas incompletas de forma controlada y evita errores inesperados.
+
+  ### TICK-205 — Manejo incorrecto de errores en la pasarela de pago · commit "<hash>"
+
+- **Sintoma:**
+  Cuando la pasarela de pago fallaba por indisponibilidad, el pedido se registraba incorrectamente con estado "Pagado", aunque el cobro no se hubiera realizado.
+
+- **Causa raiz:**
+  "MercadoVerde.Application/Services/PedidoService.cs" — El bloque "catch" asignaba el estado "Pagado" al pedido ante cualquier excepcion lanzada por la pasarela de pago.
+
+- **Correccion:**
+  Se modifico el manejo de excepciones para dejar el pedido en estado "Pendiente" cuando ocurre un error durante el cobro. De esta forma, el sistema no confirma pagos que no fueron procesados correctamente.
+
+- **Regresiones / efectos colaterales:**
+  No se identifican regresiones funcionales. Los pedidos pendientes pueden ser reintentados o revisados posteriormente sin comprometer la integridad de la informacion financiera.

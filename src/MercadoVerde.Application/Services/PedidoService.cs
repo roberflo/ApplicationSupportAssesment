@@ -97,7 +97,8 @@ public class PedidoService
         catch
         {
             // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+           // pedido.Estado = EstadoPedido.Pagado;
+             pedido.Estado = EstadoPedido.Pendiente;
         }
 
         // 5) Descontar inventario
@@ -128,9 +129,19 @@ public class PedidoService
     }
 
     // Envía el comprobante por correo. El email del cliente puede no estar registrado.
+    // public string GenerarLineaComprobante(Pedido pedido)
+    // {
+    //     var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
+    //     return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+    // }
     public string GenerarLineaComprobante(Pedido pedido)
-    {
-        var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
-    }
+{
+    var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
+
+    var correo = string.IsNullOrWhiteSpace(cliente?.Email)
+        ? "SIN CORREO"
+        : cliente.Email.ToUpper();
+
+    return $"Comprobante para {correo} - Total: {pedido.Total:C}";
+}
 }
