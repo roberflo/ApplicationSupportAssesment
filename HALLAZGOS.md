@@ -379,3 +379,17 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Constancia:** el valor final se guarda en `Pedido.Descuento`, por lo que queda asociado al pedido persistido y puede ser revisado por soporte o Finanzas. No agregué una tabla de auditoría para este cambio porque el modelo actual no tiene ese concepto; si se necesita saber también que se aplicó el tope, agregaría un evento o campo de auditoría separado.
 - **Verificación:** agregué `Parte4_DescuentoNoSuperaLos15Dolares`. Con un producto de `$200` y un cupón de 50%, el descuento guardado es `$15.00`, la base imponible es `$185.00`, el impuesto es `$24.05` y el total es `$209.05`.
 - **Posible regresión:** si el porcentaje del cupón es negativo o mayor que 100, todavía falta validarlo como parte del hardening de pedidos. El tope no sustituye esa validación.
+
+## Parte 5 - Comunicación y cierre
+
+### RCA técnico - TICK-205
+
+- **Causa:** cuando la pasarela de pagos lanzaba una excepción, `PedidoService` atrapaba el error y marcaba el pedido como `Pagado`. Además, la referencia devuelta por una aprobación no se guardaba en el pedido.
+- **Impacto:** Conciliación podía encontrar pedidos pagados sin evidencia del proveedor. Esto hacía imposible saber rápidamente si el dinero había ingresado y podía generar diferencias financieras.
+- **Corrección:** el pedido ahora queda `Pendiente` cuando ocurre un timeout. Solo se marca como `Pagado` si la pasarela responde aprobado y entrega una referencia válida. Esa referencia se almacena en `Pedido.ReferenciaPago`.
+- **Acción preventiva:** agregar una prueba automatizada para aprobación, rechazo y timeout, además de una alerta para cualquier pedido `Pagado` sin referencia. Como mejora adicional, implementaría idempotencia y un proceso de conciliación para los pedidos `Pendiente`, evitando cobros duplicados durante los reintentos.
+
+### Mensaje para el área de negocio
+
+Detectamos que algunos pedidos podían aparecer como pagados aunque el proveedor de pagos no hubiera confirmado la operación. Corregimos el flujo para que un pedido solo quede pagado cuando exista una confirmación válida y una referencia de la pasarela. Los casos que quedaron pendientes deben ser revisados por Finanzas antes de reintentarse, para evitar un cobro duplicado. También revisaremos los pedidos históricos que no tengan referencia.
+
