@@ -308,3 +308,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** eliminé `dangerouslySetInnerHTML` y rendericé el término y el nombre del producto como texto normal de React. React escapa esos valores y los muestra literalmente.
 - **Verificación:** probaría el buscador con `<img src=x onerror=alert(1)>` y con un producto cuyo nombre contenga HTML. El texto debe mostrarse sin ejecutar código.
 - **Posible regresión:** si en el futuro se necesita HTML enriquecido para una descripción, no se debe reutilizar este patrón; tendría que sanitizarse explícitamente con una política definida por Seguridad.
+
+### TICK-303 - Se crearon dos pedidos iguales
+
+- **Síntoma:** al hacer doble clic mientras la API respondía lento, el panel podía enviar dos solicitudes para el mismo pedido.
+- **Causa raíz:** el botón de confirmación no estaba deshabilitado durante el envío y `enviar` no tenía una guarda contra llamadas simultáneas.
+- **Archivo:** `frontend/components/crear-pedido-form.tsx`.
+- **Corrección:** agregué un bloqueo inmediato con `useRef`, deshabilité el botón mientras la petición está en curso y añadí un `finally` para liberar el bloqueo aunque la API falle. Así la interfaz permite como máximo una solicitud activa por formulario.
+- **Verificación:** probaría haciendo doble clic con la API lenta y revisaría en la pestaña Network que solo exista un `POST /api/pedidos`. También comprobaría que el botón vuelva a estar disponible después de una respuesta exitosa o de un error.
+- **Posible regresión:** esta protección evita duplicados accidentales en la interfaz, pero no reemplaza la idempotencia del backend. Un reintento después de un timeout podría seguir siendo ambiguo si la primera solicitud sí llegó a procesarse.
