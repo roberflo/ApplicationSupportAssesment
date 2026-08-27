@@ -8,6 +8,7 @@ namespace MercadoVerde.Application.Services;
 public class PedidoService
 {
     private const decimal TasaImpuesto = 0.13m; // IVA 13%
+    private const decimal DescuentoMaximo = 15.00m;
 
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
@@ -59,15 +60,17 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
-                descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                var descuentoCalculado = subtotal * (cupon.PorcentajeDescuento / 100m);
+                descuento = Math.Min(descuentoCalculado, DescuentoMaximo);
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+        decimal baseImponible = subtotal - descuento;
+        decimal impuesto = baseImponible * TasaImpuesto;
+        decimal total = baseImponible + impuesto;
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
@@ -78,20 +81,22 @@ public class PedidoService
         try
         {
             var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
-            if (resultado.Aprobado)
+            if (resultado.Aprobado && !string.IsNullOrWhiteSpace(resultado.Referencia))
                 pedido.Estado = EstadoPedido.Pagado;
             else
                 pedido.Estado = EstadoPedido.Rechazado;
         }
-        catch
+        catch (TimeoutException)
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            pedido.Estado = EstadoPedido.Pendiente;
         }
 
         // 5) Descontar inventario
-        foreach (var linea in pedido.Lineas)
-            _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        if (pedido.Estado == EstadoPedido.Pagado)
+        {
+            foreach (var linea in pedido.Lineas)
+                _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        }
 
         // 6) Generar el comprobante de confirmación que se envía por correo al cliente.
         GenerarLineaComprobante(pedido);
@@ -107,6 +112,7 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var email = cliente?.Email?.ToUpper() ?? "(sin correo)";
+        return $"Comprobante para {email} - Total: {pedido.Total:C}";
     }
 }

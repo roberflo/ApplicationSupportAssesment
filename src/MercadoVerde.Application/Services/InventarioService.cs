@@ -20,12 +20,8 @@ public class InventarioService
         if (producto == null)
             throw new InvalidOperationException($"Producto {productoId} no existe.");
 
-        // Se lee el stock, se valida y luego se actualiza.
-        if (producto.Stock < cantidad)
+        if (!_db.IntentarDescontarStock(productoId, cantidad))
             throw new InvalidOperationException(
                 $"Stock insuficiente para el producto {producto.Nombre}.");
-
-        producto.Stock = producto.Stock - cantidad;
-        _db.SaveChanges();
     }
 }

@@ -33,7 +33,7 @@ public class FixesEsperadosTests
     // ====================================================================
     // TICK-202 — El impuesto debe calcularse sobre (subtotal - descuento)
     // ====================================================================
-    [Fact(Skip = "Esperando fix de TICK-202: el impuesto debe gravarse sobre (subtotal - descuento), no sobre el subtotal.")]
+    [Fact]
     public void TICK202_Impuesto_SeCalculaSobreSubtotalConDescuento()
     {
         using var db = NuevaBdEnMemoria();
@@ -57,10 +57,32 @@ public class FixesEsperadosTests
         pedido.Total.Should().Be(101.70m);      // bug actual: 103.00
     }
 
+    [Fact]
+    public void Parte4_DescuentoNoSuperaLos15Dolares()
+    {
+        using var db = NuevaBdEnMemoria();
+        db.Clientes.Add(new Cliente { Id = 1, Nombre = "Ana", Email = "ana@example.com" });
+        db.Productos.Add(new Producto { Id = 1, Nombre = "Producto", Precio = 200m, Stock = 10, Activo = true });
+        db.Cupones.Add(new Cupon { Id = 1, Codigo = "DESC50", PorcentajeDescuento = 50m,
+            FechaExpiracionUtc = DateTime.UtcNow.AddYears(1), Activo = true });
+        db.SaveChanges();
+
+        var pedido = NuevoServicio(db, new PasarelaAprueba()).CrearPedido(new CrearPedidoDto
+        {
+            ClienteId = 1,
+            CodigoCupon = "DESC50",
+            Lineas = { new LineaPedidoDto { ProductoId = 1, Cantidad = 1 } }
+        });
+
+        pedido.Descuento.Should().Be(15.00m);
+        pedido.Impuesto.Should().Be(24.05m);
+        pedido.Total.Should().Be(209.05m);
+    }
+
     // ====================================================================
     // TICK-203 — Un cupón inexistente no debe reventar con NullReference (500)
     // ====================================================================
-    [Fact(Skip = "Esperando fix de TICK-203: un código de cupón inexistente no debe lanzar NullReferenceException.")]
+    [Fact]
     public void TICK203_CuponInexistente_NoLanzaNullReference()
     {
         using var db = NuevaBdEnMemoria();
@@ -80,10 +102,56 @@ public class FixesEsperadosTests
         act.Should().NotThrow<NullReferenceException>();
     }
 
+    [Fact]
+    public void TICK203_ClienteSinCorreo_NoLanzaNullReference()
+    {
+        using var db = NuevaBdEnMemoria();
+        db.Clientes.Add(new Cliente { Id = 2, Nombre = "Luis" });
+        db.Productos.Add(new Producto { Id = 1, Nombre = "Producto", Precio = 50m, Stock = 10, Activo = true });
+        db.SaveChanges();
+
+        var act = () => NuevoServicio(db, new PasarelaAprueba()).CrearPedido(new CrearPedidoDto
+        {
+            ClienteId = 2,
+            Lineas = { new LineaPedidoDto { ProductoId = 1, Cantidad = 1 } }
+        });
+
+        act.Should().NotThrow<NullReferenceException>();
+    }
+
+    [Fact]
+    public void TICK204_ReporteDevuelveCantidadYCliente()
+    {
+        using var db = NuevaBdEnMemoria();
+        db.Clientes.Add(new Cliente { Id = 1, Nombre = "Ana" });
+        db.Pedidos.Add(new Pedido
+        {
+            Id = 10,
+            ClienteId = 1,
+            FechaUtc = new DateTime(2026, 6, 2, 12, 0, 0, DateTimeKind.Utc),
+            Total = 101.70m,
+            Lineas = new List<LineaPedido>
+            {
+                new() { ProductoId = 1, Cantidad = 2 },
+                new() { ProductoId = 2, Cantidad = 3 }
+            }
+        });
+        db.SaveChanges();
+
+        var filas = new ReporteService(db).GenerarReporteVentas(
+            new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 6, 2, 23, 59, 59, DateTimeKind.Utc));
+
+        filas.Should().ContainSingle();
+        filas[0].Cliente.Should().Be("Ana");
+        filas[0].CantidadArticulos.Should().Be(5);
+        filas[0].Total.Should().Be(101.70m);
+    }
+
     // ====================================================================
     // TICK-205 — Si el cobro falla, el pedido NO puede quedar "Pagado"
     // ====================================================================
-    [Fact(Skip = "Esperando fix de TICK-205: si la pasarela falla/cae, el pedido no debe marcarse como Pagado.")]
+    [Fact]
     public void TICK205_CobroQueFalla_NoDejaPedidoPagado()
     {
         using var db = NuevaBdEnMemoria();
@@ -105,7 +173,7 @@ public class FixesEsperadosTests
     // TICK-206 — El buscador no debe ser vulnerable a inyección SQL
     // (usa SQLite real en memoria porque el repo usa FromSqlRaw)
     // ====================================================================
-    [Fact(Skip = "Esperando fix de TICK-206: la búsqueda debe parametrizarse (sin inyección SQL).")]
+    [Fact]
     public void TICK206_Buscador_NoPermiteInyeccionNiRompeConComilla()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");

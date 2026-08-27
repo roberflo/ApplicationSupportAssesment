@@ -16,5 +16,6 @@ public interface ITiendaDbContext
     DbSet<Pedido> Pedidos { get; }
     DbSet<LineaPedido> LineasPedido { get; }
 
+    bool IntentarDescontarStock(int productoId, int cantidad);
     int SaveChanges();
 }

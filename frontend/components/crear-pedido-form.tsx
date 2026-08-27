@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { crearPedido } from "@/lib/api";
@@ -42,6 +42,8 @@ export function CrearPedidoForm() {
   ]);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const envioEnCurso = useRef(false);
 
   function agregarLinea() {
     setLineas([...lineas, { productoId: 1, cantidad: 1, precioUnitario: 25.0 }]);
@@ -65,19 +67,34 @@ export function CrearPedidoForm() {
     lineas,
     Number(porcentajeCupon)
   );
+  const clienteValido = Number.isInteger(Number(clienteId)) && Number(clienteId) > 0;
+  const lineasValidas = lineas.length > 0 && lineas.every(
+    (linea) => Number.isInteger(linea.cantidad) && linea.cantidad > 0
+  );
+  const formularioValido = clienteValido && lineasValidas;
 
   async function enviar() {
+    if (envioEnCurso.current) return;
+
+    envioEnCurso.current = true;
     setEnviando(true);
-    const creado = await crearPedido({
-      ClienteId: Number(clienteId),
-      CodigoCupon: codigoCupon || null,
-      Lineas: lineas.map((l) => ({
-        ProductoId: l.productoId,
-        Cantidad: l.cantidad,
-      })),
-    });
-    setPedido(creado);
-    setEnviando(false);
+    setError(null);
+    try {
+      const creado = await crearPedido({
+        ClienteId: Number(clienteId),
+        CodigoCupon: codigoCupon || null,
+        Lineas: lineas.map((l) => ({
+          ProductoId: l.productoId,
+          Cantidad: l.cantidad,
+        })),
+      });
+      setPedido(creado);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "No se pudo crear el pedido.");
+    } finally {
+      envioEnCurso.current = false;
+      setEnviando(false);
+    }
   }
 
   return (
@@ -152,13 +169,16 @@ export function CrearPedidoForm() {
                       actualizarLinea(
                         index,
                         linea.productoId,
-                        parseInt(e.target.value)
+                        e.target.value === "" ? 0 : Number(e.target.value)
                       )
                     }
+                    min={1}
+                    step={1}
+                    aria-invalid={!Number.isInteger(linea.cantidad) || linea.cantidad <= 0}
                   />
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
-                  {linea.precioUnitario * linea.cantidad}
+                  {formatearMoneda(linea.precioUnitario * linea.cantidad)}
                 </div>
                 <Button
                   variant="ghost"
@@ -187,7 +207,17 @@ export function CrearPedidoForm() {
             </div>
           </div>
 
-          <Button onClick={enviar}>Confirmar y cobrar pedido</Button>
+          {!formularioValido && (
+            <p className="text-sm text-destructive">
+              Ingresa un cliente válido y cantidades enteras mayores que cero.
+            </p>
+          )}
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          <Button onClick={enviar} disabled={enviando || !formularioValido}>
+            {enviando ? "Procesando pedido..." : "Confirmar y cobrar pedido"}
+          </Button>
         </CardContent>
       </Card>
 

@@ -22,6 +22,7 @@ export function BuscadorProductos() {
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [buscado, setBuscado] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Búsqueda "mientras escribes": se dispara con cada cambio del término para
   // que los resultados se sientan instantáneos.
@@ -32,19 +33,34 @@ export function BuscadorProductos() {
       return;
     }
     setCargando(true);
-    buscarProductos(termino).then((productos) => {
-      setResultados(productos);
-      setBuscado(true);
-      setCargando(false);
-    });
+    setError(null);
+    buscarProductos(termino)
+      .then((productos) => {
+        setResultados(productos);
+        setBuscado(true);
+      })
+      .catch((e: unknown) => {
+        setResultados([]);
+        setBuscado(true);
+        setError(e instanceof Error ? e.message : "No se pudo consultar el catálogo.");
+      })
+      .finally(() => setCargando(false));
   }, [termino]);
 
   async function ejecutarBusqueda() {
     setCargando(true);
-    const productos = await buscarProductos(termino);
-    setResultados(productos);
-    setBuscado(true);
-    setCargando(false);
+    setError(null);
+    try {
+      const productos = await buscarProductos(termino);
+      setResultados(productos);
+      setBuscado(true);
+    } catch (e: unknown) {
+      setResultados([]);
+      setBuscado(true);
+      setError(e instanceof Error ? e.message : "No se pudo consultar el catálogo.");
+    } finally {
+      setCargando(false);
+    }
   }
 
   return (
@@ -72,12 +88,10 @@ export function BuscadorProductos() {
 
         {buscado && (
           <div className="space-y-4">
-            <p
-              className="text-sm text-muted-foreground"
-              dangerouslySetInnerHTML={{
-                __html: `Resultados para <strong>${termino}</strong> — ${resultados.length} producto(s).`,
-              }}
-            />
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <p className="text-sm text-muted-foreground">
+              Resultados para <strong>{termino}</strong> — {resultados.length} producto(s).
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {resultados.map((p) => (
@@ -86,22 +100,23 @@ export function BuscadorProductos() {
                   className="flex items-center justify-between rounded-lg border p-4"
                 >
                   <div className="space-y-1">
-                    <p
-                      className="font-medium"
-                      dangerouslySetInnerHTML={{ __html: p.Nombre }}
-                    />
+                    <p className="font-medium">{p.Nombre}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
-                    {p.Stock} en stock
+                  <Badge variant={p.Stock > 2 ? "success" : "warning"}>
+                    {p.Stock === 0
+                      ? "Sin stock"
+                      : p.Stock <= 2
+                        ? `${p.Stock} en stock - stock bajo`
+                        : `${p.Stock} en stock`}
                   </Badge>
                 </div>
               ))}
             </div>
 
-            {resultados.length === 0 && (
+            {!error && resultados.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 No se encontraron productos.
               </p>

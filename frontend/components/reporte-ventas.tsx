@@ -25,20 +25,36 @@ import {
 } from "@/components/ui/table";
 
 export function ReporteVentas() {
+  const FILAS_POR_PAGINA = 100;
   const [desde, setDesde] = useState("2026-01-01");
   const [hasta, setHasta] = useState("2026-06-02");
   const [filas, setFilas] = useState<FilaReporte[]>([]);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pagina, setPagina] = useState(1);
 
   async function generar() {
     setCargando(true);
-    const data = await obtenerReporteVentas(desde, hasta);
-    setFilas(data);
-    setCargando(false);
+    setError(null);
+    try {
+      const data = await obtenerReporteVentas(desde, hasta);
+      setFilas(data);
+      setPagina(1);
+    } catch (e: unknown) {
+      setFilas([]);
+      setError(e instanceof Error ? e.message : "No se pudo generar el reporte.");
+    } finally {
+      setCargando(false);
+    }
   }
 
   // Total general de todas las ventas del rango.
   const totalGeneral = filas.reduce((acc, f) => acc + f.Total, 0);
+  const totalPaginas = Math.max(1, Math.ceil(filas.length / FILAS_POR_PAGINA));
+  const filasVisibles = filas.slice(
+    (pagina - 1) * FILAS_POR_PAGINA,
+    pagina * FILAS_POR_PAGINA
+  );
 
   return (
     <Card>
@@ -74,6 +90,8 @@ export function ReporteVentas() {
           </Button>
         </div>
 
+        {error && <p className="text-sm text-destructive">{error}</p>}
+
         {filas.length > 0 && (
           <>
             <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-4">
@@ -95,8 +113,8 @@ export function ReporteVentas() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filas.map((fila, index) => (
-                  <TableRow key={index}>
+                {filasVisibles.map((fila) => (
+                  <TableRow key={fila.PedidoId}>
                     <TableCell className="font-medium">{fila.PedidoId}</TableCell>
                     <TableCell>{fila.Cliente}</TableCell>
                     <TableCell className="text-right">
@@ -109,6 +127,32 @@ export function ReporteVentas() {
                 ))}
               </TableBody>
             </Table>
+
+            {totalPaginas > 1 && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  Página {pagina} de {totalPaginas}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPagina((actual) => actual - 1)}
+                    disabled={pagina === 1}
+                  >
+                    Anterior
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPagina((actual) => actual + 1)}
+                    disabled={pagina === totalPaginas}
+                  >
+                    Siguiente
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </CardContent>
