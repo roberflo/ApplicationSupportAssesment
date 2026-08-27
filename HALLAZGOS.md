@@ -255,6 +255,15 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Verificación:** activé `TICK205_CobroQueFalla_NoDejaPedidoPagado`, usando una pasarela de prueba que lanza `TimeoutException`.
 - **Posible regresión:** un pedido `Pendiente` requiere un proceso posterior de conciliación o reintento. Como siguiente paso implementaría idempotencia para evitar cobrar dos veces si se reintenta una operación cuyo resultado sea desconocido.
 
+### TICK-201 - Se vendió más stock del disponible
+
+- **Síntoma:** dos pedidos concurrentes podían consumir la misma unidad y dejar el inventario en negativo.
+- **Causa raíz:** `InventarioService` leía el stock, lo validaba y lo guardaba en pasos separados. Entre la lectura y la actualización otra solicitud podía leer el mismo valor.
+- **Archivo:** `src/MercadoVerde.Application/Services/InventarioService.cs`, `src/MercadoVerde.Application/Abstractions/ITiendaDbContext.cs` y `src/MercadoVerde.Infrastructure/Data/TiendaDbContext.cs`.
+- **Corrección:** agregué una operación de descuento condicional que ejecuta un único `UPDATE`: solo modifica la fila si el producto todavía tiene al menos la cantidad solicitada. El resultado de filas afectadas indica si el descuento se pudo realizar. Así, cuando dos pedidos compiten por la última unidad, solo uno actualiza el stock y el otro recibe stock insuficiente.
+- **Verificación:** probaría dos solicitudes simultáneas con stock inicial 1 y comprobaría que el stock nunca sea negativo y que solo una operación tenga éxito. La base InMemory mantiene un camino compatible para las pruebas unitarias; la protección de concurrencia efectiva corresponde al `UPDATE` atómico del proveedor relacional.
+- **Posible regresión:** el pedido se cobra antes de descontar el inventario. Si el pago es aprobado pero el descuento falla por falta de stock, podría existir un cobro sin pedido confirmado. Este riesgo debe resolverse con una estrategia transaccional o de compensación e idempotencia en el flujo completo.
+
 ### TICK-206 - El buscador acepta entrada peligrosa
 
 - **Síntoma:** una comilla podía romper la búsqueda y una entrada construida como SQL podía devolver productos que no correspondían al término escrito.
