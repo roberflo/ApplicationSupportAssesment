@@ -299,3 +299,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** reemplacé el `foreach` y las consultas individuales por una sola consulta con joins y agrupaciones. La proyección conserva el mismo contrato: una fila por pedido, nombre del cliente, suma de artículos y total.
 - **Verificación:** agregué `TICK204_ReporteDevuelveCantidadYCliente`, que comprueba los datos principales del reporte. En PostgreSQL también mediría el tiempo y revisaría el plan de ejecución con un rango grande.
 - **Posible regresión:** el filtro actual conserva límites inclusivos (`>= desdeUtc` y `<= hastaUtc`). La definición del rango de fechas debe acordarse con Finanzas y probarse junto con la conversión de fechas del frontend.
+
+### TICK-301 - El buscador del panel ejecuta cosas
+
+- **Síntoma:** el panel podía interpretar como HTML el texto escrito en el buscador o el nombre de un producto recibido desde la API.
+- **Causa raíz:** `buscador-productos.tsx` usaba `dangerouslySetInnerHTML` con datos no confiables. Eso permitía que una etiqueta con un evento, como un `onerror`, se ejecutara en el navegador.
+- **Archivo:** `frontend/components/buscador-productos.tsx`.
+- **Corrección:** eliminé `dangerouslySetInnerHTML` y rendericé el término y el nombre del producto como texto normal de React. React escapa esos valores y los muestra literalmente.
+- **Verificación:** probaría el buscador con `<img src=x onerror=alert(1)>` y con un producto cuyo nombre contenga HTML. El texto debe mostrarse sin ejecutar código.
+- **Posible regresión:** si en el futuro se necesita HTML enriquecido para una descripción, no se debe reutilizar este patrón; tendría que sanitizarse explícitamente con una política definida por Seguridad.
