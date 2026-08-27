@@ -362,3 +362,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** cambié la condición para que el indicador sea verde solo cuando hay más de dos unidades. Con una o dos unidades muestra “stock bajo” y con cero muestra “Sin stock”. La cantidad sigue viniendo de la respuesta de la API.
 - **Verificación:** buscaría productos con stock 0, 1, 2 y 3, y comprobaría que cada uno muestre el estado correspondiente y el color esperado.
 - **Posible regresión:** el umbral de dos unidades es una regla del panel y puede variar según el producto. Si el negocio necesita umbrales por categoría, convendría recibir esa configuración desde backend.
+
+### TICK-304 - El reporte deja el navegador pegado
+
+- **Síntoma:** al recibir un reporte grande, el navegador intentaba renderizar todas las filas de una sola vez y la pestaña podía congelarse.
+- **Causa raíz:** `ReporteVentas` recorría todo el arreglo recibido y creaba una fila de tabla por cada registro. Con cientos de miles de pedidos, el costo de renderizado y el uso de memoria del DOM crecen demasiado.
+- **Archivo:** `frontend/components/reporte-ventas.tsx`.
+- **Corrección:** limité la tabla a 100 filas por página y agregué navegación anterior/siguiente. El total general y la cantidad total de pedidos siguen calculándose con todas las filas recibidas, pero el DOM solo mantiene visible la página actual.
+- **Verificación:** probaría el reporte con más de 100 filas y comprobaría que solo se rendericen las filas de la página actual, que la navegación funcione y que el total general no cambie al cambiar de página.
+- **Posible regresión:** la API todavía envía el conjunto completo al navegador. Para volúmenes realmente grandes, el siguiente paso debe ser paginación en backend o un endpoint resumido, para reducir también el tiempo de red y memoria de la aplicación.
