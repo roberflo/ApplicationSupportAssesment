@@ -28,7 +28,7 @@ public class ReporteService
                 join cliente in _db.Clientes on pedido.ClienteId equals cliente.Id into clientes
                 from cliente in clientes.DefaultIfEmpty()
                 join linea in _db.LineasPedido on pedido.Id equals linea.PedidoId into lineas
-                where pedido.FechaUtc >= desdeUtc && pedido.FechaUtc <= hastaUtc
+                where pedido.FechaUtc >= desdeUtc && pedido.FechaUtc < hastaUtc
                 select new FilaReporte
                 {
                     PedidoId = pedido.Id,

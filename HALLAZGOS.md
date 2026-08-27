@@ -344,3 +344,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** eliminé los `catch` silenciosos, añadí una validación común de respuestas HTTP y dejé que los errores lleguen a cada pantalla. El buscador, el formulario y el reporte ahora muestran un mensaje visible y el reporte/buscador distinguen el error de una lista vacía.
 - **Verificación:** detendría la API o simularía respuestas 500 y confirmaría que el panel muestre el error, que no presente “0 resultados” como respuesta válida y que el botón vuelva a habilitarse al terminar la petición.
 - **Posible regresión:** el mensaje mostrado es intencionalmente general y no incluye detalles internos de la API. Para soporte agregaría logging centralizado o un identificador de incidente, sin exponer trazas al usuario.
+
+### TICK-306 - El reporte no incluye los pedidos del último día
+
+- **Síntoma:** al seleccionar una fecha final, el reporte omitía los pedidos creados durante ese día. El agente debía seleccionar el día siguiente para verlos.
+- **Causa raíz:** el campo de fecha envía una fecha sin hora y ASP.NET la interpreta a medianoche. El filtro usaba `<= hastaUtc`, por lo que solo incluía exactamente las 00:00 del día final.
+- **Archivo:** `src/MercadoVerde.WebApi/Controllers/ApiControllers.cs` y `src/MercadoVerde.Application/Services/ReporteService.cs`.
+- **Corrección:** el controlador convierte la fecha final en el inicio del día siguiente y el servicio usa un límite superior exclusivo (`< hastaUtc`). De esta forma se incluye todo el día seleccionado sin depender de una hora artificial como 23:59:59.
+- **Verificación:** crear un pedido a las 00:00, otro durante el día y otro al día siguiente. Consultar el reporte con la fecha del primer día y comprobar que incluya los dos primeros, pero no el tercero.
+- **Posible regresión:** la conversión usa UTC porque `Pedido.FechaUtc` se almacena en UTC. Si Finanzas define el día según la hora local de El Salvador, habrá que convertir explícitamente el rango local a UTC antes de consultar.
