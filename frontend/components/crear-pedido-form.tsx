@@ -66,6 +66,11 @@ export function CrearPedidoForm() {
     lineas,
     Number(porcentajeCupon)
   );
+  const clienteValido = Number.isInteger(Number(clienteId)) && Number(clienteId) > 0;
+  const lineasValidas = lineas.length > 0 && lineas.every(
+    (linea) => Number.isInteger(linea.cantidad) && linea.cantidad > 0
+  );
+  const formularioValido = clienteValido && lineasValidas;
 
   async function enviar() {
     if (envioEnCurso.current) return;
@@ -160,9 +165,12 @@ export function CrearPedidoForm() {
                       actualizarLinea(
                         index,
                         linea.productoId,
-                        parseInt(e.target.value)
+                        e.target.value === "" ? 0 : Number(e.target.value)
                       )
                     }
+                    min={1}
+                    step={1}
+                    aria-invalid={!Number.isInteger(linea.cantidad) || linea.cantidad <= 0}
                   />
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
@@ -195,7 +203,13 @@ export function CrearPedidoForm() {
             </div>
           </div>
 
-          <Button onClick={enviar} disabled={enviando}>
+          {!formularioValido && (
+            <p className="text-sm text-destructive">
+              Ingresa un cliente válido y cantidades enteras mayores que cero.
+            </p>
+          )}
+
+          <Button onClick={enviar} disabled={enviando || !formularioValido}>
             {enviando ? "Procesando pedido..." : "Confirmar y cobrar pedido"}
           </Button>
         </CardContent>

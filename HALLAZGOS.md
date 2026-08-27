@@ -326,3 +326,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** agregué redondeo a centavos en el subtotal, descuento, base imponible, impuesto y total. También cambié el cálculo para usar `subtotal - descuento` antes del IVA y mostré el subtotal de cada línea con formato de moneda.
 - **Verificación:** probaría productos con precios como $49.90 y cantidades mayores, además de un cupón de 10%. Compararía subtotal, impuesto y total del panel contra la respuesta de la API, verificando siempre dos decimales.
 - **Posible regresión:** el porcentaje de cupón sigue siendo una estimación ingresada manualmente en el panel y puede no representar un cupón válido. La fuente final debe seguir siendo el total devuelto por el backend; la Parte 4 agregará también el límite de descuento de $15.00.
+
+### TICK-309 - Se cuelan pedidos con cantidades inválidas
+
+- **Síntoma:** el formulario permitía confirmar cantidades vacías, cero o negativas, y el cálculo podía terminar mostrando valores sin sentido.
+- **Causa raíz:** el campo aceptaba cualquier valor y convertía una entrada vacía en `NaN` mediante `parseInt`. Además, el botón no comprobaba que el cliente y las líneas fueran válidos.
+- **Archivo:** `frontend/components/crear-pedido-form.tsx`.
+- **Corrección:** configuré el campo para aceptar enteros desde 1, convertí la entrada vacía a un valor inválido controlado, validé cliente y líneas antes de confirmar, y deshabilité el botón cuando el formulario no cumple esas reglas. También agregué `aria-invalid` y un mensaje visible para el agente.
+- **Verificación:** probaría vacío, `0`, `-1`, `1.5` y un valor válido. En los primeros casos el botón debe permanecer deshabilitado y no debe salir ningún `POST`; con una cantidad válida debe poder continuar.
+- **Posible regresión:** esta validación mejora la experiencia, pero no es una barrera de seguridad. El backend debe rechazar también cantidades inválidas, líneas vacías y clientes inexistentes si alguien llama la API fuera del panel.
