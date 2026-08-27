@@ -54,26 +54,43 @@ public class PedidoService
 
         // 2) Aplicar cupón (si viene)
         decimal descuento = 0m;
+
         if (!string.IsNullOrWhiteSpace(dto.CodigoCupon))
         {
-            var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
+            var cupon = _db.Cupones
+                .FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
-            // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null &&
+                cupon.FechaExpiracionUtc >= DateTime.UtcNow &&
+                cupon.Activo)
             {
-                descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                descuento = Math.Round(
+                    subtotal * (cupon.PorcentajeDescuento / 100m),
+                    2,
+                    MidpointRounding.AwayFromZero
+                );
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+        decimal baseImponible = subtotal - descuento;
+
+        decimal impuesto = Math.Round(
+            baseImponible * TasaImpuesto,
+            2,
+            MidpointRounding.AwayFromZero
+        );
+
+        decimal total = Math.Round(
+            baseImponible + impuesto,
+            2,
+            MidpointRounding.AwayFromZero
+        );
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
         pedido.Impuesto = impuesto;
         pedido.Total = total;
-
         // 4) Cobrar con la pasarela de pago
         try
         {
@@ -85,8 +102,8 @@ public class PedidoService
         }
         catch
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            // Si la pasarela falla, no confirmo el pago.
+            pedido.Estado = EstadoPedido.Rechazado;
         }
 
         // 5) Descontar inventario
@@ -106,7 +123,11 @@ public class PedidoService
     // Envía el comprobante por correo. El email del cliente puede no estar registrado.
     public string GenerarLineaComprobante(Pedido pedido)
     {
-        var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var cliente = _db.Clientes
+         .FirstOrDefault(c => c.Id == pedido.ClienteId);
+
+        var email = cliente?.Email?.ToUpper() ?? "sin email";
+
+        return $"Comprobante para {email} - Total: {pedido.Total:C}";
     }
 }

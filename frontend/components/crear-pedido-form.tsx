@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { crearPedido } from "@/lib/api";
@@ -43,6 +43,9 @@ export function CrearPedidoForm() {
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+const [error, setError] = useState("");
+
+const enviandoRef = useRef(false);
   function agregarLinea() {
     setLineas([...lineas, { productoId: 1, cantidad: 1, precioUnitario: 25.0 }]);
   }
@@ -65,9 +68,19 @@ export function CrearPedidoForm() {
     lineas,
     Number(porcentajeCupon)
   );
+const cantidadesValidas =
+  lineas.length > 0 &&
+  lineas.every(
+    (l) => Number.isInteger(l.cantidad) && l.cantidad > 0
+  );
+async function enviar() {
+  if (enviandoRef.current) return;
 
-  async function enviar() {
-    setEnviando(true);
+  enviandoRef.current = true;
+  setEnviando(true);
+  setError("");
+
+  try {
     const creado = await crearPedido({
       ClienteId: Number(clienteId),
       CodigoCupon: codigoCupon || null,
@@ -76,10 +89,16 @@ export function CrearPedidoForm() {
         Cantidad: l.cantidad,
       })),
     });
+
     setPedido(creado);
+} catch {
+  setPedido(null);
+  setError("No se pudo completar el pedido. Verifica el stock o intenta nuevamente.");
+} finally {
+    enviandoRef.current = false;
     setEnviando(false);
   }
-
+}
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <Card>
@@ -145,17 +164,20 @@ export function CrearPedidoForm() {
                 </div>
                 <div className="w-24 space-y-1">
                   <span className="text-xs text-muted-foreground">Cantidad</span>
-                  <Input
-                    type="number"
-                    value={linea.cantidad}
-                    onChange={(e) =>
-                      actualizarLinea(
-                        index,
-                        linea.productoId,
-                        parseInt(e.target.value)
-                      )
-                    }
-                  />
+             <Input
+  type="number"
+  min={1}
+  value={linea.cantidad}
+  onChange={(e) => {
+    const cantidad = Number(e.target.value);
+
+    actualizarLinea(
+      index,
+      linea.productoId,
+      Number.isFinite(cantidad) ? cantidad : 0
+    );
+  }}
+/>
                 </div>
                 <div className="w-28 pb-2 text-right text-sm">
                   {linea.precioUnitario * linea.cantidad}
@@ -187,7 +209,18 @@ export function CrearPedidoForm() {
             </div>
           </div>
 
-          <Button onClick={enviar}>Confirmar y cobrar pedido</Button>
+<Button
+  onClick={enviar}
+  disabled={enviando || !cantidadesValidas}
+>
+  {enviando ? "Procesando..." : "Confirmar y cobrar pedido"}
+</Button>
+{error && (
+  <p className="text-sm text-destructive">
+    {error}
+  </p>
+)}
+
         </CardContent>
       </Card>
 

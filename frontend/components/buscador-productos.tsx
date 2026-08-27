@@ -23,29 +23,53 @@ export function BuscadorProductos() {
   const [buscado, setBuscado] = useState(false);
   const [cargando, setCargando] = useState(false);
 
-  // Búsqueda "mientras escribes": se dispara con cada cambio del término para
-  // que los resultados se sientan instantáneos.
-  useEffect(() => {
-    if (!termino) {
-      setResultados([]);
-      setBuscado(false);
-      return;
-    }
-    setCargando(true);
-    buscarProductos(termino).then((productos) => {
-      setResultados(productos);
-      setBuscado(true);
-      setCargando(false);
-    });
-  }, [termino]);
+// La búsqueda se ejecuta después de una breve pausa al escribir.
+// Esto evita enviar una solicitud por cada tecla.
+useEffect(() => {
+  if (!termino.trim()) {
+    setResultados([]);
+    setBuscado(false);
+    return;
+  }
 
-  async function ejecutarBusqueda() {
+  let activa = true;
+
+  const temporizador = setTimeout(async () => {
     setCargando(true);
+
+    try {
+      const productos = await buscarProductos(termino);
+
+      if (activa) {
+        setResultados(productos);
+        setBuscado(true);
+      }
+    } finally {
+      if (activa) {
+        setCargando(false);
+      }
+    }
+  }, 300);
+
+  return () => {
+    activa = false;
+    clearTimeout(temporizador);
+  };
+}, [termino]);
+
+ async function ejecutarBusqueda() {
+  if (!termino.trim() || cargando) return;
+
+  setCargando(true);
+
+  try {
     const productos = await buscarProductos(termino);
     setResultados(productos);
     setBuscado(true);
+  } finally {
     setCargando(false);
   }
+}
 
   return (
     <Card>
@@ -72,12 +96,9 @@ export function BuscadorProductos() {
 
         {buscado && (
           <div className="space-y-4">
-            <p
-              className="text-sm text-muted-foreground"
-              dangerouslySetInnerHTML={{
-                __html: `Resultados para <strong>${termino}</strong> — ${resultados.length} producto(s).`,
-              }}
-            />
+         <p className="text-sm text-muted-foreground">
+  Resultados para <strong>{termino}</strong> — {resultados.length} producto(s).
+</p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {resultados.map((p) => (
@@ -86,15 +107,12 @@ export function BuscadorProductos() {
                   className="flex items-center justify-between rounded-lg border p-4"
                 >
                   <div className="space-y-1">
-                    <p
-                      className="font-medium"
-                      dangerouslySetInnerHTML={{ __html: p.Nombre }}
-                    />
+       <p className="font-medium">{p.Nombre}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
+                  <Badge variant={p.Stock <= 2 ? "warning" : "success"}>
                     {p.Stock} en stock
                   </Badge>
                 </div>
