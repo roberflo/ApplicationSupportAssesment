@@ -335,3 +335,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** configuré el campo para aceptar enteros desde 1, convertí la entrada vacía a un valor inválido controlado, validé cliente y líneas antes de confirmar, y deshabilité el botón cuando el formulario no cumple esas reglas. También agregué `aria-invalid` y un mensaje visible para el agente.
 - **Verificación:** probaría vacío, `0`, `-1`, `1.5` y un valor válido. En los primeros casos el botón debe permanecer deshabilitado y no debe salir ningún `POST`; con una cantidad válida debe poder continuar.
 - **Posible regresión:** esta validación mejora la experiencia, pero no es una barrera de seguridad. El backend debe rechazar también cantidades inválidas, líneas vacías y clientes inexistentes si alguien llama la API fuera del panel.
+
+### TICK-305 - Cuando la API falla, el panel no dice nada
+
+- **Síntoma:** si la API estaba caída o devolvía un error, el buscador y el reporte podían mostrarse como si simplemente no existieran resultados. En el formulario de pedidos tampoco se mostraba un mensaje útil.
+- **Causa raíz:** `api.ts` capturaba los errores de red de búsquedas y reportes y devolvía `[]`. Además, ninguna llamada comprobaba `res.ok`, por lo que una respuesta HTTP 4xx/5xx podía tratarse como exitosa.
+- **Archivo:** `frontend/lib/api.ts`, `frontend/components/buscador-productos.tsx`, `frontend/components/crear-pedido-form.tsx` y `frontend/components/reporte-ventas.tsx`.
+- **Corrección:** eliminé los `catch` silenciosos, añadí una validación común de respuestas HTTP y dejé que los errores lleguen a cada pantalla. El buscador, el formulario y el reporte ahora muestran un mensaje visible y el reporte/buscador distinguen el error de una lista vacía.
+- **Verificación:** detendría la API o simularía respuestas 500 y confirmaría que el panel muestre el error, que no presente “0 resultados” como respuesta válida y que el botón vuelva a habilitarse al terminar la petición.
+- **Posible regresión:** el mensaje mostrado es intencionalmente general y no incluye detalles internos de la API. Para soporte agregaría logging centralizado o un identificador de incidente, sin exponer trazas al usuario.

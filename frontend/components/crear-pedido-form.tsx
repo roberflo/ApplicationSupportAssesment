@@ -42,6 +42,7 @@ export function CrearPedidoForm() {
   ]);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const envioEnCurso = useRef(false);
 
   function agregarLinea() {
@@ -77,6 +78,7 @@ export function CrearPedidoForm() {
 
     envioEnCurso.current = true;
     setEnviando(true);
+    setError(null);
     try {
       const creado = await crearPedido({
         ClienteId: Number(clienteId),
@@ -87,6 +89,8 @@ export function CrearPedidoForm() {
         })),
       });
       setPedido(creado);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "No se pudo crear el pedido.");
     } finally {
       envioEnCurso.current = false;
       setEnviando(false);
@@ -208,6 +212,8 @@ export function CrearPedidoForm() {
               Ingresa un cliente válido y cantidades enteras mayores que cero.
             </p>
           )}
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
           <Button onClick={enviar} disabled={enviando || !formularioValido}>
             {enviando ? "Procesando pedido..." : "Confirmar y cobrar pedido"}

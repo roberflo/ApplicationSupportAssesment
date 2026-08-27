@@ -22,6 +22,7 @@ export function BuscadorProductos() {
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [buscado, setBuscado] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Búsqueda "mientras escribes": se dispara con cada cambio del término para
   // que los resultados se sientan instantáneos.
@@ -32,19 +33,34 @@ export function BuscadorProductos() {
       return;
     }
     setCargando(true);
-    buscarProductos(termino).then((productos) => {
-      setResultados(productos);
-      setBuscado(true);
-      setCargando(false);
-    });
+    setError(null);
+    buscarProductos(termino)
+      .then((productos) => {
+        setResultados(productos);
+        setBuscado(true);
+      })
+      .catch((e: unknown) => {
+        setResultados([]);
+        setBuscado(true);
+        setError(e instanceof Error ? e.message : "No se pudo consultar el catálogo.");
+      })
+      .finally(() => setCargando(false));
   }, [termino]);
 
   async function ejecutarBusqueda() {
     setCargando(true);
-    const productos = await buscarProductos(termino);
-    setResultados(productos);
-    setBuscado(true);
-    setCargando(false);
+    setError(null);
+    try {
+      const productos = await buscarProductos(termino);
+      setResultados(productos);
+      setBuscado(true);
+    } catch (e: unknown) {
+      setResultados([]);
+      setBuscado(true);
+      setError(e instanceof Error ? e.message : "No se pudo consultar el catálogo.");
+    } finally {
+      setCargando(false);
+    }
   }
 
   return (
@@ -72,6 +88,7 @@ export function BuscadorProductos() {
 
         {buscado && (
           <div className="space-y-4">
+            {error && <p className="text-sm text-destructive">{error}</p>}
             <p className="text-sm text-muted-foreground">
               Resultados para <strong>{termino}</strong> — {resultados.length} producto(s).
             </p>
@@ -95,7 +112,7 @@ export function BuscadorProductos() {
               ))}
             </div>
 
-            {resultados.length === 0 && (
+            {!error && resultados.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 No se encontraron productos.
               </p>

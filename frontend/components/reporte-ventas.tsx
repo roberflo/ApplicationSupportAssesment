@@ -29,12 +29,20 @@ export function ReporteVentas() {
   const [hasta, setHasta] = useState("2026-06-02");
   const [filas, setFilas] = useState<FilaReporte[]>([]);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function generar() {
     setCargando(true);
-    const data = await obtenerReporteVentas(desde, hasta);
-    setFilas(data);
-    setCargando(false);
+    setError(null);
+    try {
+      const data = await obtenerReporteVentas(desde, hasta);
+      setFilas(data);
+    } catch (e: unknown) {
+      setFilas([]);
+      setError(e instanceof Error ? e.message : "No se pudo generar el reporte.");
+    } finally {
+      setCargando(false);
+    }
   }
 
   // Total general de todas las ventas del rango.
@@ -73,6 +81,8 @@ export function ReporteVentas() {
             {cargando ? "Generando…" : "Generar reporte"}
           </Button>
         </div>
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
 
         {filas.length > 0 && (
           <>
