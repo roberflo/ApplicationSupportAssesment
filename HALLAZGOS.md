@@ -290,3 +290,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** ahora un código de cupón inexistente simplemente no aplica descuento y el comprobante usa `(sin correo)` cuando el cliente no tiene email. De esta forma el pedido no falla por datos opcionales o por una campaña que todavía no fue cargada en la base.
 - **Verificación:** activé `TICK203_CuponInexistente_NoLanzaNullReference` y agregué `TICK203_ClienteSinCorreo_NoLanzaNullReference`.
 - **Posible regresión:** ignorar un cupón inexistente evita el 500, pero puede ocultar un error de configuración de Marketing. Como mejora posterior, devolvería una respuesta de validación clara y registraría el código rechazado sin exponer información sensible.
+
+### TICK-204 - El reporte tarda demasiado
+
+- **Síntoma:** el reporte tardaba cerca de un minuto y podía superar el timeout de 30 segundos.
+- **Causa raíz:** `ReporteService` materializaba todos los pedidos y luego hacía una consulta para las líneas y otra para el cliente por cada pedido. Esto generaba un patrón N+1.
+- **Archivo:** `src/MercadoVerde.Application/Services/ReporteService.cs`.
+- **Corrección:** reemplacé el `foreach` y las consultas individuales por una sola consulta con joins y agrupaciones. La proyección conserva el mismo contrato: una fila por pedido, nombre del cliente, suma de artículos y total.
+- **Verificación:** agregué `TICK204_ReporteDevuelveCantidadYCliente`, que comprueba los datos principales del reporte. En PostgreSQL también mediría el tiempo y revisaría el plan de ejecución con un rango grande.
+- **Posible regresión:** el filtro actual conserva límites inclusivos (`>= desdeUtc` y `<= hastaUtc`). La definición del rango de fechas debe acordarse con Finanzas y probarse junto con la conversión de fechas del frontend.

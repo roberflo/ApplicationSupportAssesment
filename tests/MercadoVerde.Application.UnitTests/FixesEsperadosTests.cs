@@ -97,6 +97,35 @@ public class FixesEsperadosTests
         act.Should().NotThrow<NullReferenceException>();
     }
 
+    [Fact]
+    public void TICK204_ReporteDevuelveCantidadYCliente()
+    {
+        using var db = NuevaBdEnMemoria();
+        db.Clientes.Add(new Cliente { Id = 1, Nombre = "Ana" });
+        db.Pedidos.Add(new Pedido
+        {
+            Id = 10,
+            ClienteId = 1,
+            FechaUtc = new DateTime(2026, 6, 2, 12, 0, 0, DateTimeKind.Utc),
+            Total = 101.70m,
+            Lineas = new List<LineaPedido>
+            {
+                new() { ProductoId = 1, Cantidad = 2 },
+                new() { ProductoId = 2, Cantidad = 3 }
+            }
+        });
+        db.SaveChanges();
+
+        var filas = new ReporteService(db).GenerarReporteVentas(
+            new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 6, 2, 23, 59, 59, DateTimeKind.Utc));
+
+        filas.Should().ContainSingle();
+        filas[0].Cliente.Should().Be("Ana");
+        filas[0].CantidadArticulos.Should().Be(5);
+        filas[0].Total.Should().Be(101.70m);
+    }
+
     // ====================================================================
     // TICK-205 — Si el cobro falla, el pedido NO puede quedar "Pagado"
     // ====================================================================
