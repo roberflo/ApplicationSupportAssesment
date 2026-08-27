@@ -24,27 +24,16 @@ public class ReporteService
     // En producción la tabla Pedidos tiene cientos de miles de filas.
     public List<FilaReporte> GenerarReporteVentas(DateTime desdeUtc, DateTime hastaUtc)
     {
-        var pedidos = _db.Pedidos
+        // Se proyecta directamente en una sola consulta optimizada (evita el problema N+1).
+        return _db.Pedidos
             .Where(p => p.FechaUtc >= desdeUtc && p.FechaUtc <= hastaUtc)
-            .ToList();
-
-        var filas = new List<FilaReporte>();
-        foreach (var pedido in pedidos)
-        {
-            // Por cada pedido se vuelve a la base de datos a traer sus líneas
-            // y el nombre del cliente.
-            var lineas = _db.LineasPedido.Where(l => l.PedidoId == pedido.Id).ToList();
-            var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-
-            filas.Add(new FilaReporte
+            .Select(p => new FilaReporte
             {
-                PedidoId = pedido.Id,
-                Cliente = cliente?.Nombre ?? "(desconocido)",
-                CantidadArticulos = lineas.Sum(l => l.Cantidad),
-                Total = pedido.Total
-            });
-        }
-
-        return filas;
+                PedidoId = p.Id,
+                Cliente = p.Cliente != null ? p.Cliente.Nombre : "(desconocido)",
+                CantidadArticulos = p.Lineas.Sum(l => l.Cantidad),
+                Total = p.Total
+            })
+            .ToList();
     }
 }

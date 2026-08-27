@@ -1,4 +1,6 @@
+using System;
 using System.Linq;
+using Microsoft.Extensions.Logging;
 using MercadoVerde.Application.Abstractions;
 using MercadoVerde.Application.Dtos;
 using MercadoVerde.Domain;
@@ -7,17 +9,24 @@ namespace MercadoVerde.Application.Services;
 
 public class PedidoService
 {
+    public const decimal TopeMaximoDescuentoCupon = 15.00m;
     private const decimal TasaImpuesto = 0.13m; // IVA 13%
 
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
     private readonly IPasarelaPagoService _pasarela;
+    private readonly ILogger<PedidoService>? _logger;
 
-    public PedidoService(ITiendaDbContext db, InventarioService inventario, IPasarelaPagoService pasarela)
+    public PedidoService(
+        ITiendaDbContext db, 
+        InventarioService inventario, 
+        IPasarelaPagoService pasarela,
+        ILogger<PedidoService>? logger = null)
     {
         _db = db;
         _inventario = inventario;
         _pasarela = pasarela;
+        _logger = logger;
     }
 
     public Pedido CrearPedido(CrearPedidoDto dto)
@@ -59,15 +68,27 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.Activo && cupon.FechaExpiracionUtc >= DateTime.UtcNow)
             {
-                descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                decimal descuentoCalculado = subtotal * (cupon.PorcentajeDescuento / 100m);
+                if (descuentoCalculado > TopeMaximoDescuentoCupon)
+                {
+                    descuento = TopeMaximoDescuentoCupon;
+                    _logger?.LogInformation(
+                        "Tope de descuento aplicado al pedido del cliente {ClienteId}. Cupón: {CodigoCupon}, Descuento Calculado: {DescuentoCalculado:C}, Descuento Aplicado: {DescuentoAplicado:C}",
+                        cliente.Id, cupon.Codigo, descuentoCalculado, TopeMaximoDescuentoCupon);
+                }
+                else
+                {
+                    descuento = descuentoCalculado;
+                }
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+        decimal baseImponible = subtotal - descuento;
+        decimal impuesto = baseImponible * TasaImpuesto;
+        decimal total = baseImponible + impuesto;
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
@@ -86,12 +107,15 @@ public class PedidoService
         catch
         {
             // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            pedido.Estado = EstadoPedido.Pendiente;
         }
 
         // 5) Descontar inventario
-        foreach (var linea in pedido.Lineas)
-            _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        if (pedido.Estado == EstadoPedido.Pagado)
+        {
+            foreach (var linea in pedido.Lineas)
+                _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        }
 
         // 6) Generar el comprobante de confirmación que se envía por correo al cliente.
         GenerarLineaComprobante(pedido);
@@ -107,6 +131,7 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var email = !string.IsNullOrWhiteSpace(cliente?.Email) ? cliente.Email.ToUpper() : "SIN EMAIL";
+        return $"Comprobante para {email} - Total: {pedido.Total:C}";
     }
 }
