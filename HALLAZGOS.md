@@ -272,3 +272,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** reemplacé el SQL construido manualmente por una consulta LINQ con `Where`. EF Core genera los parámetros y trata el término como texto, no como parte de la instrucción SQL. También mantuve el filtro de productos activos y la búsqueda sin distinguir mayúsculas/minúsculas.
 - **Verificación:** activé el test `TICK206_Buscador_NoPermiteInyeccionNiRompeConComilla`, que comprueba tanto una comilla como el payload de inyección.
 - **Posible regresión:** el comportamiento de `ToLower()` puede depender de la traducción y collation del motor de base de datos. Lo revisaría con PostgreSQL y añadiría una prueba con acentos y nombres reales del catálogo.
+
+### TICK-202 - El impuesto y la vigencia del cupón no cuadran
+
+- **Síntoma:** los pedidos con descuento calculaban un impuesto mayor al esperado y la vigencia de los cupones podía variar según la hora del servidor.
+- **Causa raíz:** el impuesto se calculaba sobre el subtotal completo, antes de restar el descuento. Además, `FechaExpiracionUtc` se comparaba con `DateTime.Now`, aunque la fecha almacenada está en UTC.
+- **Archivo:** `src/MercadoVerde.Application/Services/PedidoService.cs`.
+- **Corrección:** calculé primero la base imponible como `subtotal - descuento` y apliqué sobre ella el 13% de impuesto. También cambié la comparación a `DateTime.UtcNow`, para usar la misma referencia horaria que la fecha guardada.
+- **Verificación:** activé `TICK202_Impuesto_SeCalculaSobreSubtotalConDescuento`. Con un subtotal de $100 y un descuento de 10%, el impuesto queda en $11.70 y el total en $101.70.
+- **Posible regresión:** todavía falta validar porcentajes fuera del rango permitido y aplicar el tope de descuento de $15.00 solicitado en la Parte 4. Esas reglas deben probarse por separado.
