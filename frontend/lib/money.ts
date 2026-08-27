@@ -11,11 +11,17 @@ export interface LineaResumen {
   cantidad: number;
 }
 
+export function redondearCentavos(monto: number): number {
+  return Math.round((monto + Number.EPSILON) * 100) / 100;
+}
+
 // Calcula el subtotal del pedido sumando línea por línea.
 export function calcularSubtotal(lineas: LineaResumen[]): number {
   let subtotal = 0;
   for (const l of lineas) {
-    subtotal += l.precioUnitario * l.cantidad;
+    subtotal = redondearCentavos(
+      subtotal + redondearCentavos(l.precioUnitario * l.cantidad)
+    );
   }
   return subtotal;
 }
@@ -27,9 +33,10 @@ export function calcularTotalEstimado(
   porcentajeCupon: number
 ): number {
   const subtotal = calcularSubtotal(lineas);
-  const impuesto = subtotal * TASA_IMPUESTO;
-  const descuento = subtotal * (porcentajeCupon / 100);
-  return subtotal + impuesto - descuento;
+  const descuento = redondearCentavos(subtotal * (porcentajeCupon / 100));
+  const baseImponible = redondearCentavos(subtotal - descuento);
+  const impuesto = redondearCentavos(baseImponible * TASA_IMPUESTO);
+  return redondearCentavos(baseImponible + impuesto);
 }
 
 // Formatea un monto para mostrarlo en la interfaz.

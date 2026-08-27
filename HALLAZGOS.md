@@ -317,3 +317,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** agregué un bloqueo inmediato con `useRef`, deshabilité el botón mientras la petición está en curso y añadí un `finally` para liberar el bloqueo aunque la API falle. Así la interfaz permite como máximo una solicitud activa por formulario.
 - **Verificación:** probaría haciendo doble clic con la API lenta y revisaría en la pestaña Network que solo exista un `POST /api/pedidos`. También comprobaría que el botón vuelva a estar disponible después de una respuesta exitosa o de un error.
 - **Posible regresión:** esta protección evita duplicados accidentales en la interfaz, pero no reemplaza la idempotencia del backend. Un reintento después de un timeout podría seguir siendo ambiguo si la primera solicitud sí llegó a procesarse.
+
+### TICK-302 - Los montos del panel no cuadran
+
+- **Síntoma:** el subtotal de una línea podía mostrarse como `149.70000000000002` y el total estimado del panel podía diferir del total calculado por la API.
+- **Causa raíz:** el frontend trabajaba con `number` sin redondear los resultados intermedios y calculaba el impuesto sobre el subtotal bruto, mientras el backend lo calcula sobre el subtotal después del descuento.
+- **Archivo:** `frontend/lib/money.ts` y `frontend/components/crear-pedido-form.tsx`.
+- **Corrección:** agregué redondeo a centavos en el subtotal, descuento, base imponible, impuesto y total. También cambié el cálculo para usar `subtotal - descuento` antes del IVA y mostré el subtotal de cada línea con formato de moneda.
+- **Verificación:** probaría productos con precios como $49.90 y cantidades mayores, además de un cupón de 10%. Compararía subtotal, impuesto y total del panel contra la respuesta de la API, verificando siempre dos decimales.
+- **Posible regresión:** el porcentaje de cupón sigue siendo una estimación ingresada manualmente en el panel y puede no representar un cupón válido. La fuente final debe seguir siendo el total devuelto por el backend; la Parte 4 agregará también el límite de descuento de $15.00.
