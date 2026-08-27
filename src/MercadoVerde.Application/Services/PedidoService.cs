@@ -81,7 +81,6 @@ public class PedidoService
         try
         {
             var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
-            pedido.ReferenciaPago = resultado.Referencia;
             if (resultado.Aprobado && !string.IsNullOrWhiteSpace(resultado.Referencia))
                 pedido.Estado = EstadoPedido.Pagado;
             else

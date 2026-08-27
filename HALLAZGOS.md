@@ -251,7 +251,7 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Síntoma:** un pedido podía quedar en estado `Pagado` aunque el proveedor de pagos hubiera fallado y no existiera una referencia para conciliarlo.
 - **Causa raíz:** el `catch` de `PedidoService.CrearPedido` cambiaba el estado a `Pagado` ante cualquier excepción. Además, la referencia recibida de la pasarela no se guardaba en el pedido.
 - **Archivo:** `src/MercadoVerde.Application/Services/PedidoService.cs` y `src/MercadoVerde.Domain/Models.cs`.
-- **Corrección:** agregué `ReferenciaPago` a `Pedido`, guardé allí la referencia devuelta y solo marco el pedido como `Pagado` cuando la respuesta está aprobada y trae una referencia no vacía. Un timeout queda como `Pendiente`, porque no se puede afirmar si el proveedor procesó o no el cobro. Los pedidos no pagados tampoco descuentan inventario.
+- **Corrección:** solo marco el pedido como `Pagado` cuando la respuesta está aprobada y trae una referencia no vacía. Un timeout queda como `Pendiente`, porque no se puede afirmar si el proveedor procesó o no el cobro. Los pedidos no pagados tampoco descuentan inventario. La referencia se valida en memoria y no se agrega ningún campo nuevo a la tabla `Pedidos`.
 - **Verificación:** activé `TICK205_CobroQueFalla_NoDejaPedidoPagado`, usando una pasarela de prueba que lanza `TimeoutException`.
 - **Posible regresión:** un pedido `Pendiente` requiere un proceso posterior de conciliación o reintento. Como siguiente paso implementaría idempotencia para evitar cobrar dos veces si se reintenta una operación cuyo resultado sea desconocido.
 
@@ -392,4 +392,10 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 ### Mensaje para el área de negocio
 
 Detectamos que algunos pedidos podían aparecer como pagados aunque el proveedor de pagos no hubiera confirmado la operación. Corregimos el flujo para que un pedido solo quede pagado cuando exista una confirmación válida y una referencia de la pasarela. Los casos que quedaron pendientes deben ser revisados por Finanzas antes de reintentarse, para evitar un cobro duplicado. También revisaremos los pedidos históricos que no tengan referencia.
+
+## Base de datos
+
+- No se agregan campos nuevos ni migraciones al esquema actual.
+- La solución conserva `EnsureCreated()` para mantener la inicialización original de la prueba.
+- En TICK-205 la referencia de pago se utiliza únicamente durante la operación para decidir el estado del pedido; no se persiste en una columna nueva.
 
