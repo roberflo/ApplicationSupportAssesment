@@ -57,6 +57,28 @@ public class FixesEsperadosTests
         pedido.Total.Should().Be(101.70m);      // bug actual: 103.00
     }
 
+    [Fact]
+    public void Parte4_DescuentoNoSuperaLos15Dolares()
+    {
+        using var db = NuevaBdEnMemoria();
+        db.Clientes.Add(new Cliente { Id = 1, Nombre = "Ana", Email = "ana@example.com" });
+        db.Productos.Add(new Producto { Id = 1, Nombre = "Producto", Precio = 200m, Stock = 10, Activo = true });
+        db.Cupones.Add(new Cupon { Id = 1, Codigo = "DESC50", PorcentajeDescuento = 50m,
+            FechaExpiracionUtc = DateTime.UtcNow.AddYears(1), Activo = true });
+        db.SaveChanges();
+
+        var pedido = NuevoServicio(db, new PasarelaAprueba()).CrearPedido(new CrearPedidoDto
+        {
+            ClienteId = 1,
+            CodigoCupon = "DESC50",
+            Lineas = { new LineaPedidoDto { ProductoId = 1, Cantidad = 1 } }
+        });
+
+        pedido.Descuento.Should().Be(15.00m);
+        pedido.Impuesto.Should().Be(24.05m);
+        pedido.Total.Should().Be(209.05m);
+    }
+
     // ====================================================================
     // TICK-203 — Un cupón inexistente no debe reventar con NullReference (500)
     // ====================================================================

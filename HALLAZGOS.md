@@ -371,3 +371,11 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** limité la tabla a 100 filas por página y agregué navegación anterior/siguiente. El total general y la cantidad total de pedidos siguen calculándose con todas las filas recibidas, pero el DOM solo mantiene visible la página actual.
 - **Verificación:** probaría el reporte con más de 100 filas y comprobaría que solo se rendericen las filas de la página actual, que la navegación funcione y que el total general no cambie al cambiar de página.
 - **Posible regresión:** la API todavía envía el conjunto completo al navegador. Para volúmenes realmente grandes, el siguiente paso debe ser paginación en backend o un endpoint resumido, para reducir también el tiempo de red y memoria de la aplicación.
+
+## Parte 4 - Tope de descuento
+
+- **Regla:** ningún cupón puede aplicar un descuento mayor a `$15.00` por pedido, aunque su porcentaje genere un valor superior.
+- **Dónde lo puse:** en `PedidoService`, justo después de calcular el descuento porcentual y antes de calcular la base imponible, el impuesto y el total. La regla queda en backend para que también se cumpla cuando alguien consume la API sin utilizar el panel.
+- **Constancia:** el valor final se guarda en `Pedido.Descuento`, por lo que queda asociado al pedido persistido y puede ser revisado por soporte o Finanzas. No agregué una tabla de auditoría para este cambio porque el modelo actual no tiene ese concepto; si se necesita saber también que se aplicó el tope, agregaría un evento o campo de auditoría separado.
+- **Verificación:** agregué `Parte4_DescuentoNoSuperaLos15Dolares`. Con un producto de `$200` y un cupón de 50%, el descuento guardado es `$15.00`, la base imponible es `$185.00`, el impuesto es `$24.05` y el total es `$209.05`.
+- **Posible regresión:** si el porcentaje del cupón es negativo o mayor que 100, todavía falta validarlo como parte del hardening de pedidos. El tope no sustituye esa validación.
