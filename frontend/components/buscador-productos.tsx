@@ -105,8 +105,12 @@ export function BuscadorProductos() {
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
-                    {p.Stock} en stock
+                  <Badge variant={p.Stock > 2 ? "success" : "warning"}>
+                    {p.Stock === 0
+                      ? "Sin stock"
+                      : p.Stock <= 2
+                        ? `${p.Stock} en stock - stock bajo`
+                        : `${p.Stock} en stock`}
                   </Badge>
                 </div>
               ))}

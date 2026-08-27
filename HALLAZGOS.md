@@ -353,3 +353,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** el controlador convierte la fecha final en el inicio del día siguiente y el servicio usa un límite superior exclusivo (`< hastaUtc`). De esta forma se incluye todo el día seleccionado sin depender de una hora artificial como 23:59:59.
 - **Verificación:** crear un pedido a las 00:00, otro durante el día y otro al día siguiente. Consultar el reporte con la fecha del primer día y comprobar que incluya los dos primeros, pero no el tercero.
 - **Posible regresión:** la conversión usa UTC porque `Pedido.FechaUtc` se almacena en UTC. Si Finanzas define el día según la hora local de El Salvador, habrá que convertir explícitamente el rango local a UTC antes de consultar.
+
+### TICK-308 - El panel dice “en stock” aunque queda poco
+
+- **Síntoma:** el catálogo mostraba el indicador verde para cualquier stock mayor que cero. Así, un producto con una o dos unidades se veía igual que uno con existencias suficientes.
+- **Causa raíz:** `buscador-productos.tsx` solo distinguía entre `Stock > 0` y `Stock = 0`; no existía una categoría para stock bajo.
+- **Archivo:** `frontend/components/buscador-productos.tsx`.
+- **Corrección:** cambié la condición para que el indicador sea verde solo cuando hay más de dos unidades. Con una o dos unidades muestra “stock bajo” y con cero muestra “Sin stock”. La cantidad sigue viniendo de la respuesta de la API.
+- **Verificación:** buscaría productos con stock 0, 1, 2 y 3, y comprobaría que cada uno muestre el estado correspondiente y el color esperado.
+- **Posible regresión:** el umbral de dos unidades es una regla del panel y puede variar según el producto. Si el negocio necesita umbrales por categoría, convendría recibir esa configuración desde backend.
