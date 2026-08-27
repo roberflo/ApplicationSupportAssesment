@@ -281,3 +281,12 @@ Para esta parte separé lo que observa el usuario de lo que probablemente está 
 - **Corrección:** calculé primero la base imponible como `subtotal - descuento` y apliqué sobre ella el 13% de impuesto. También cambié la comparación a `DateTime.UtcNow`, para usar la misma referencia horaria que la fecha guardada.
 - **Verificación:** activé `TICK202_Impuesto_SeCalculaSobreSubtotalConDescuento`. Con un subtotal de $100 y un descuento de 10%, el impuesto queda en $11.70 y el total en $101.70.
 - **Posible regresión:** todavía falta validar porcentajes fuera del rango permitido y aplicar el tope de descuento de $15.00 solicitado en la Parte 4. Esas reglas deben probarse por separado.
+
+### TICK-203 - Algunos pedidos terminan en HTTP 500
+
+- **Síntoma:** ciertos pedidos fallaban con `NullReferenceException`: unos al usar el cupón `PROMO50` y otros cuando el cliente no tenía correo.
+- **Causa raíz:** el servicio usaba `cupon.FechaExpiracionUtc` sin comprobar si el cupón existía y llamaba `ToUpper()` sobre un email nullable.
+- **Archivo:** `src/MercadoVerde.Application/Services/PedidoService.cs`.
+- **Corrección:** ahora un código de cupón inexistente simplemente no aplica descuento y el comprobante usa `(sin correo)` cuando el cliente no tiene email. De esta forma el pedido no falla por datos opcionales o por una campaña que todavía no fue cargada en la base.
+- **Verificación:** activé `TICK203_CuponInexistente_NoLanzaNullReference` y agregué `TICK203_ClienteSinCorreo_NoLanzaNullReference`.
+- **Posible regresión:** ignorar un cupón inexistente evita el 500, pero puede ocultar un error de configuración de Marketing. Como mejora posterior, devolvería una respuesta de validación clara y registraría el código rechazado sin exponer información sensible.
