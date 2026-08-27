@@ -78,20 +78,23 @@ public class PedidoService
         try
         {
             var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
-            if (resultado.Aprobado)
+            pedido.ReferenciaPago = resultado.Referencia;
+            if (resultado.Aprobado && !string.IsNullOrWhiteSpace(resultado.Referencia))
                 pedido.Estado = EstadoPedido.Pagado;
             else
                 pedido.Estado = EstadoPedido.Rechazado;
         }
-        catch
+        catch (TimeoutException)
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            pedido.Estado = EstadoPedido.Pendiente;
         }
 
         // 5) Descontar inventario
-        foreach (var linea in pedido.Lineas)
-            _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        if (pedido.Estado == EstadoPedido.Pagado)
+        {
+            foreach (var linea in pedido.Lineas)
+                _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        }
 
         // 6) Generar el comprobante de confirmación que se envía por correo al cliente.
         GenerarLineaComprobante(pedido);
