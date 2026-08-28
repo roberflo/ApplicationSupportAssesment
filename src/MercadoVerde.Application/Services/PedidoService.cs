@@ -85,16 +85,16 @@ public class PedidoService
         }
         catch
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            pedido.Estado = EstadoPedido.Pendiente;
         }
 
-        // 5) Descontar inventario
-        foreach (var linea in pedido.Lineas)
-            _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        if (pedido.Estado == EstadoPedido.Pagado)
+        {
+            foreach (var linea in pedido.Lineas)
+                _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
 
-        // 6) Generar el comprobante de confirmación que se envía por correo al cliente.
-        GenerarLineaComprobante(pedido);
+            GenerarLineaComprobante(pedido);
+        }
 
         // 7) Persistir el pedido
         _db.Pedidos.Add(pedido);

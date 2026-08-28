@@ -92,12 +92,13 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Evidencia:** Ticket Anexo B, ocurre al hacer doble clic en Confirmar y cobrar pedido cuando el botón tarda.
 - **Reproducción:** En el panel, armar un pedido y hacer doble clic rápido en Confirmar y cobrar pedido. Verificar dos pedidos creados en la respuesta o en la API.
 
-## Parte 3 (y 6) — Correcciones
-### TICK-xxx — <título> · commit `<hash>`
-- **Síntoma:** ...
-- **Causa raíz:** `<archivo:línea>` — ...
-- **Corrección:** antes/después y por qué es correcta.
-- **Regresiones / efectos colaterales:** ...
+## Parte 3 — Correcciones
+
+### TICK-205 - Un pedido quedó Pagado pero el dinero nunca entró · commit `<hash>`
+- **Síntoma:** Conciliación encontró el pedido 1190 en estado Pagado sin referencia de pasarela. En el log no aparece la línea Cobro aprobado ref que sí tiene el pedido 1041 exitoso.
+- **Causa raíz:** `PedidoService.cs:86-90` el bloque catch asignaba Estado Pagado cuando la pasarela lanzaba excepción por timeout aunque el cobro no se completó.
+- **Corrección:** Se reemplazó la asignación Pagado en el catch por Pendiente cuando la pasarela no responde. El descuento de stock y la generación del comprobante solo ocurren cuando Estado es Pagado, es decir cuando el cobro fue aprobado.
+- **Regresiones / efectos colaterales:** Los intentos con pasarela caída quedarán Pendiente en lugar de Pagado ficticio. El stock ya no baja en esos casos. Comportamiento esperado para Finanzas y Logística.
 
 ## Parte 4 — Tope de descuento
 - Dónde lo puse y por qué: ...
