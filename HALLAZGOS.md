@@ -42,29 +42,55 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 
 ## Parte 1 — Triage y priorización (aprox. 25 minutos)
 
-| Ticket | Área | Severidad e impacto | Urgencia | Contención / Mitigación | Escalamiento / Información |
-|--------|------|---------------------|----------|-------------------------|----------------------------|
-| TICK-205 | Backend | Crítica. Pedido quedó Pagado pero el dinero nunca entró. Sin referencia de pasarela. Riesgo financiero. | Alta. Puede seguir marcando cobros inexistentes en cada venta. | Pausar confirmaciones manuales. Auditar pedidos Pagado sin referencia de pasarela. | Finanzas |
-| TICK-206 | Backend | Crítica. Buscador API devuelve resultados extraños o errores con ciertos caracteres. Seguridad pide prioridad. | Alta. Endpoint expuesto y activo. | Monitorear logs. Limitar búsquedas con caracteres especiales. Avisar a agentes. | Seguridad |
-| TICK-301 | Frontend | Crítica. Buscador del panel con comportamiento inesperado en ciertos nombres o términos. Seguridad pide prioridad. | Alta. Afecta panel de agentes en producción. | Evitar búsquedas con términos sospechosos hasta corrección. Avisar al equipo de atención. | Seguridad |
-| TICK-201 | Backend | Alta. Dos pedidos simultáneos dejaron stock en -1. Afecta cumplimiento de entregas. | Alta. Ocurre en campañas con tráfico alto. | Alertar Logística. Evaluar bloqueo temporal del producto afectado. | Logística |
-| TICK-303 | Frontend | Alta. Doble clic en Confirmar y cobrar pedido genera dos pedidos. | Alta. Frecuente cuando el botón tarda. | Instructivo de un clic y esperar. Revisar pedidos duplicados del día. | Logística |
-| TICK-203 | Backend | Alta. Algunos pedidos fallan con error 500. Ocurre con un cliente en particular y cupón PROMO50. | Media-alta. Intermitente pero detiene ventas. | Identificar cliente y cupón afectados. Workaround sin PROMO50. | Atención al cliente |
-| TICK-305 | Frontend | Alta. Si el backend falla, el panel muestra que la operación salió bien. El agente no ve el error. | Media-alta. Riesgo de creer que el pedido se confirmó cuando no. | Instructivo de verificar pedido en API o Swagger antes de dar por cerrada la venta. | Atención al cliente |
-| TICK-202 | Backend | Media-alta. Con BIENVENIDA10 el impuesto sale más caro y el total no cuadra con Finanzas. La vigencia de cupones varía según la hora del día. | Media. Afecta contabilidad. No detiene todas las ventas. | Validar manualmente pedidos con BIENVENIDA10. Documentar discrepancias de totales e impuestos. | Finanzas |
-| TICK-302 | Frontend | Media-alta. Subtotales con muchos decimales y sin símbolo de moneda. Total estimado del panel no coincide con lo que cobra la API. | Media. Panel no confiable para confirmar montos con el cliente. | Confirmar total vía API o Swagger antes de cerrar con el cliente. | Finanzas |
-| TICK-309 | Frontend | Media. Se pueden confirmar pedidos con cantidad 0 o negativa. | Media. Genera pedidos inválidos en el sistema. | Capacitar agentes para no confirmar con cantidad menor o igual a 0. | Atención al cliente |
-| TICK-306 | Frontend | Media. Reporte no incluye pedidos del último día del rango seleccionado. | Media. Reportes incompletos para Finanzas. | Workaround de usar fecha hasta el día siguiente. | Finanzas |
-| TICK-204 | Backend | Media. Reporte de ventas tarda casi un minuto y a veces expira. Empeoró con más volumen. | Media-baja. No bloquea ventas en tiempo real. | Usar rangos de fechas más cortos. Ejecutar fuera de hora pico. | Finanzas |
-| TICK-304 | Frontend | Media. Reporte de ventas congela el navegador con muchos registros. | Media-baja. Afecta productividad del equipo. | Rangos cortos. Evitar reportes masivos en hora pico. | Finanzas |
-| TICK-307 | Frontend | Baja-media. Al escribir rápido aparecen resultados que no corresponden al texto actual. Se siente lento. | Baja. Problema de UX y consultas redundantes a la API. | Pedir a agentes pausar al teclear. Refrescar si no coincide. | Soporte |
-| TICK-308 | Frontend | Baja. Badge de stock en verde aunque queden muy pocas unidades. | Baja. Expectativas incorrectas. No bloquea el sistema. | Verificar stock real antes de prometer entrega. | Logística |
+| Orden | Ticket | Área | Severidad / Impacto | Urgencia | Contención inmediata | Escalo a |
+|-------|--------|------|---------------------|----------|----------------------|----------|
+| 1 | TICK-205 | Backend | Crítica. Pedido quedó Pagado pero el dinero nunca entró. Sin referencia de pasarela. Riesgo financiero. | Alta. Puede seguir marcando cobros inexistentes en cada venta. | Pausar confirmaciones manuales. Auditar pedidos Pagado sin referencia de pasarela. | Finanzas |
+| 2 | TICK-206 | Backend | Crítica. Buscador API devuelve resultados extraños o errores con ciertos caracteres. Seguridad pide prioridad. | Alta. Endpoint expuesto y activo. | Monitorear logs. Limitar búsquedas con caracteres especiales. Avisar a agentes. | Seguridad |
+| 3 | TICK-301 | Frontend | Crítica. Buscador del panel con comportamiento inesperado en ciertos nombres o términos. Seguridad pide prioridad. | Alta. Afecta panel de agentes en producción. | Evitar búsquedas con términos sospechosos hasta corrección. Avisar al equipo de atención. | Seguridad |
+| 4 | TICK-201 | Backend | Alta. Dos pedidos simultáneos dejaron stock en -1. Afecta cumplimiento de entregas. | Alta. Ocurre en campañas con tráfico alto. | Alertar Logística. Evaluar bloqueo temporal del producto afectado. | Logística |
+| 5 | TICK-303 | Frontend | Alta. Doble clic en Confirmar y cobrar pedido genera dos pedidos. | Alta. Frecuente cuando el botón tarda. | Instructivo de un clic y esperar. Revisar pedidos duplicados del día. | Logística |
+| 6 | TICK-203 | Backend | Alta. Algunos pedidos fallan con error 500. Ocurre con un cliente en particular y cupón PROMO50. | Media-alta. Intermitente pero detiene ventas. | Identificar cliente y cupón afectados. Workaround sin PROMO50. | Atención al cliente |
+| 7 | TICK-305 | Frontend | Alta. Si el backend falla, el panel muestra que la operación salió bien. El agente no ve el error. | Media-alta. Riesgo de creer que el pedido se confirmó cuando no. | Instructivo de verificar pedido en API o Swagger antes de dar por cerrada la venta. | Atención al cliente |
+| 8 | TICK-202 | Backend | Media-alta. Con BIENVENIDA10 el impuesto sale más caro y el total no cuadra con Finanzas. La vigencia de cupones varía según la hora del día. | Media. Afecta contabilidad. No detiene todas las ventas. | Validar manualmente pedidos con BIENVENIDA10. Documentar discrepancias de totales e impuestos. | Finanzas |
+| 9 | TICK-302 | Frontend | Media-alta. Subtotales con muchos decimales y sin símbolo de moneda. Total estimado del panel no coincide con lo que cobra la API. | Media. Panel no confiable para confirmar montos con el cliente. | Confirmar total vía API o Swagger antes de cerrar con el cliente. | Finanzas |
+| 10 | TICK-309 | Frontend | Media. Se pueden confirmar pedidos con cantidad 0 o negativa. | Media. Genera pedidos inválidos en el sistema. | Capacitar agentes para no confirmar con cantidad menor o igual a 0. | Atención al cliente |
+| 11 | TICK-306 | Frontend | Media. Reporte no incluye pedidos del último día del rango seleccionado. | Media. Reportes incompletos para Finanzas. | Workaround de usar fecha hasta el día siguiente. | Finanzas |
+| 12 | TICK-204 | Backend | Media. Reporte de ventas tarda casi un minuto y a veces expira. Empeoró con más volumen. | Media-baja. No bloquea ventas en tiempo real. | Usar rangos de fechas más cortos. Ejecutar fuera de hora pico. | Finanzas |
+| 13 | TICK-304 | Frontend | Media. Reporte de ventas congela el navegador con muchos registros. | Media-baja. Afecta productividad del equipo. | Rangos cortos. Evitar reportes masivos en hora pico. | Finanzas |
+| 14 | TICK-307 | Frontend | Baja-media. Al escribir rápido aparecen resultados que no corresponden al texto actual. Se siente lento. | Baja. Problema de UX y consultas redundantes a la API. | Pedir a agentes pausar al teclear. Refrescar si no coincide. | Soporte |
+| 15 | TICK-308 | Frontend | Baja. Badge de stock en verde aunque queden muy pocas unidades. | Baja. Expectativas incorrectas. No bloquea el sistema. | Verificar stock real antes de prometer entrega. | Logística |
 
-## Parte 2 — Hipótesis de causa raíz
-### TICK-xxx — <título>
-- **Sospecho:** `<archivo/método>` porque ...
-- **Evidencia:** `<línea del log / dato del ticket>`
-- **Reproducción:** <pasos>
+## Parte 2 - Hipótesis de causa raíz
+
+### TICK-205 - Un pedido quedó 'Pagado' pero el dinero nunca entró.
+
+- **Sospecho:** `PedidoService.CrearPedido` (bloque `catch`, líneas 86-90). El usuario ve un pedido Pagado sin cobro confirmado. En código, si la pasarela lanza excepción, el `catch` igual asigna `Estado = Pagado` en lugar de rechazar o dejar pendiente.
+- **Evidencia:** Log `Pedido 1190 marcado Pagado pero la pasarela no devolvió referencia`. No aparece la línea `Cobro aprobado ref=...` que sí tiene el pedido 1041 exitoso. `FixesEsperadosTests.TICK205` documenta el mismo bug.
+- **Reproducción:** Repetir `POST /api/pedidos` en Swagger hasta que `PasarelaPagoService` lance `TimeoutException`. Verificar que el pedido queda `Pagado` sin log de cobro aprobado.
+
+### TICK-206 - El buscador hace cosas raras.
+
+- **Sospecho:** `ProductoRepository.BuscarPorNombre` (línea 23). El usuario ve resultados incorrectos o error al buscar con ciertos caracteres. En código, el término se concatena directo en SQL con `FromSqlRaw` sin parametrizar.
+- **Evidencia:** Ticket Anexo A, Seguridad pide prioridad. `FixesEsperadosTests.TICK206` confirma que `x'` rompe la consulta y `' OR 1=1 --` devuelve todo el catálogo.
+- **Reproducción:** `GET /api/productos/buscar?termino=x'` y `GET /api/productos/buscar?termino=' OR 1=1 --`. Comparar con `termino=mouse`.
+
+### TICK-301 - El buscador del panel muestra comportamiento inesperado con ciertos nombres de producto o términos de búsqueda.
+
+- **Sospecho:** `buscador-productos.tsx`, `dangerouslySetInnerHTML` en el término buscado (líneas 77-79) y en `p.Nombre` (línea 91). El agente ve HTML o scripts ejecutados en pantalla. En código, React interpreta el input o el nombre del producto como HTML en lugar de texto escapado.
+- **Evidencia:** Ticket Anexo B, Seguridad pide prioridad. Mismo patrón de riesgo que TICK-206 pero en la capa de presentación del panel.
+- **Reproducción:** En `http://localhost:3000`, buscar `<img src=x onerror=alert(1)>` o un producto cuyo nombre contenga HTML. Verificar si se ejecuta script en el navegador.
+
+### TICK-201 - Vendimos algo que no teníamos.
+
+- **Sospecho:** `InventarioService.DescontarStock` (líneas 19-29). Logística ve stock negativo y ventas de unidades que no existían. En código, el método hace leer, validar y escribir sin transacción atómica ni uso de `RowVersion` (declarado en `Producto` pero no usado, línea 11 de `Models.cs`).
+- **Evidencia:** Log 11:48:13, dos POST del producto 4 a 9 ms de diferencia. `WARN Stock resultante = -1`. Seed del Monitor con stock inicial 2.
+- **Reproducción:** Dos `POST /api/pedidos` concurrentes con `{ "productoId": 4, "cantidad": 1 }`. Revisar stock final del producto 4.
+
+### TICK-303 - Se generan pedidos duplicados.
+
+- **Sospecho:** `crear-pedido-form.tsx`, función `enviar` (líneas 69-81) y botón (línea 190). El agente ve dos pedidos iguales al hacer doble clic. En código existe el estado `enviando` pero el botón no tiene `disabled={enviando}` ni guard al inicio de `enviar`. Un segundo clic dispara otro POST antes del re-render.
+- **Evidencia:** Ticket Anexo B, ocurre al hacer doble clic en Confirmar y cobrar pedido cuando el botón tarda.
+- **Reproducción:** En el panel, armar un pedido y hacer doble clic rápido en Confirmar y cobrar pedido. Verificar dos pedidos creados en la respuesta o en la API.
 
 ## Parte 3 (y 6) — Correcciones
 ### TICK-xxx — <título> · commit `<hash>`
