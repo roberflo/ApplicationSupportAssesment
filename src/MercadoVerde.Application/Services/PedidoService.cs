@@ -77,21 +77,40 @@ public class PedidoService
         // 4) Cobrar con la pasarela de pago
         try
         {
-            var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
+            var resultado = _pasarela.Cobrar(
+                total,
+                $"Pedido cliente {cliente.Nombre}"
+            );
+
             if (resultado.Aprobado)
+            {
                 pedido.Estado = EstadoPedido.Pagado;
+            }
             else
+            {
                 pedido.Estado = EstadoPedido.Rechazado;
+
+                _db.Pedidos.Add(pedido);
+                _db.SaveChanges();
+
+                return pedido;
+            }
         }
-        catch
+        catch (TimeoutException)
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            // Si la pasarela falla, no se puede confirmar el pago.
+            throw;
         }
 
-        // 5) Descontar inventario
+        // 5) Descontar inventario solo si el pago fue aprobado
         foreach (var linea in pedido.Lineas)
-            _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        {
+            _inventario.DescontarStock(
+                linea.ProductoId,
+                linea.Cantidad
+            );
+        }
+
 
         // 6) Generar el comprobante de confirmación que se envía por correo al cliente.
         GenerarLineaComprobante(pedido);
