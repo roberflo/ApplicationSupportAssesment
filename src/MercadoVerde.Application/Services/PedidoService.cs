@@ -129,6 +129,7 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var email = cliente?.Email?.ToUpper() ?? "SIN CORREO";
+        return $"Comprobante para {email} - Total: {pedido.Total:C}";
     }
 }
