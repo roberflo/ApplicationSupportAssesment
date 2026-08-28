@@ -126,6 +126,28 @@ public class FixesEsperadosTests
         repo.BuscarPorNombre("' OR 1=1 --").Should().BeEmpty();
     }
 
+    [Fact]
+    public void Parte4_Descuento_NoSuperaTopeDe15()
+    {
+        using var db = NuevaBdEnMemoria();
+        db.Clientes.Add(new Cliente { Id = 1, Nombre = "Ana", Email = "ana@example.com" });
+        db.Productos.Add(new Producto { Id = 1, Nombre = "Producto", Precio = 200m, Stock = 10, Activo = true });
+        db.Cupones.Add(new Cupon { Id = 1, Codigo = "MEGA50", PorcentajeDescuento = 50m,
+            FechaExpiracionUtc = DateTime.UtcNow.AddYears(1), Activo = true });
+        db.SaveChanges();
+
+        var pedido = NuevoServicio(db, new PasarelaAprueba()).CrearPedido(new CrearPedidoDto
+        {
+            ClienteId = 1,
+            CodigoCupon = "MEGA50",
+            Lineas = { new LineaPedidoDto { ProductoId = 1, Cantidad = 1 } }
+        });
+
+        pedido.Descuento.Should().Be(15m);
+        pedido.NotaDescuento.Should().Contain("Tope de descuento aplicado");
+        pedido.Impuesto.Should().Be((200m - 15m) * 0.13m);
+    }
+
     // ---------- pasarelas de prueba ----------
 
     private sealed class PasarelaAprueba : IPasarelaPagoService

@@ -124,16 +124,48 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Corrección:** Se añadió `IntentarDescontarStock` en `ProductoRepository` con un UPDATE atómico `Stock >= cantidad` en PostgreSQL. `InventarioService` delega el descuento al repositorio y falla si no se pudo descontar.
 - **Regresiones / efectos colaterales:** Bajo concurrencia alta un pedido puede quedar Pagado y fallar al descontar stock por agotamiento, lanzando error en lugar de dejar stock negativo. Comportamiento preferible para Logística.
 
-### TICK-204 - El reporte de ventas se cuelga · commit `<hash>`
+### TICK-204 - El reporte de ventas se cuelga · commit `eb4ec11`
 - **Síntoma:** El reporte de ventas tardaba casi un minuto y a veces expiraba antes de cargar cuando creció el volumen de pedidos.
 - **Causa raíz:** `ReporteService.cs:27-46` cargaba todos los pedidos del rango y luego por cada uno hacía dos consultas extra a LineasPedido y Clientes (patrón N+1).
 - **Corrección:** Se reemplazó el bucle por una sola proyección LINQ en EF Core que trae PedidoId, cliente, suma de cantidades y total en una consulta SQL.
 - **Regresiones / efectos colaterales:** El formato de respuesta del endpoint no cambia. Pedidos sin cliente siguen mostrando (desconocido). El tiempo de respuesta mejora de forma notable con muchos registros.
 
 ## Parte 4 — Tope de descuento
-- Dónde lo puse y por qué: ...
-- Cómo lo probaría: ...
+- **Dónde lo puse y por qué:** La regla vive en `PedidoService.cs` junto al cálculo del cupón, con la constante `TopeDescuentoMaximo = 15.00m`. Ahí es donde ya se conoce el subtotal y el porcentaje del cupón, así que es el punto natural para limitar el descuento antes de calcular impuesto y total. La constancia queda en `Pedido.NotaDescuento` cuando el tope aplica, con el monto calculado y el monto aplicado. Soporte puede verlo en la respuesta de POST /api/pedidos o consultando el pedido en base sin adivinar si el cupón fue recortado.
+- **Cómo lo probaría:** Crear un pedido con subtotal alto y cupón de porcentaje alto, por ejemplo Monitor a 180 con un cupón del 50 por ciento. Sin tope el descuento sería 90, con tope debe quedar 15 en `Descuento` y `NotaDescuento` con el detalle. Repetir con BIENVENIDA10 sobre un producto barato, por ejemplo Mouse a 15.50, donde el 10 por ciento da 1.55 y no debe activar el tope ni llenar la nota. Correr `dotnet test` con el test `Parte4_Descuento_NoSuperaTopeDe15` para el caso límite automatizado.
 
 ## Parte 5 — Comunicación
-- **RCA (equipo técnico):** ...
-- **Mensaje a negocio:** ...
+
+Incidente elegido: **TICK-205** (pedido Pagado sin cobro confirmado).
+
+### RCA (equipo técnico)
+
+**Causa raíz:** En `PedidoService.CrearPedido`, el bloque `catch` que captura fallos de la pasarela de pago asignaba `Estado = Pagado` aunque no hubiera referencia de cobro. El flujo seguía descontando stock y generando comprobante como si la venta hubiera sido exitosa.
+
+**Impacto:** Pedidos visibles como Pagados en el sistema sin movimiento en la pasarela. Finanzas no podía conciliar. Logística podía preparar despachos de ventas no cobradas. Riesgo financiero directo y pérdida de confianza en el estado del pedido.
+
+**Corrección:** Se eliminó la asignación Pagado en el catch. Cuando la pasarela no responde el pedido queda Pendiente. El descuento de stock y el comprobante solo se ejecutan si el cobro fue aprobado y el estado es Pagado. Cubierto por el test automatizado `TICK205_CobroQueFalla_NoDejaPedidoPagado`.
+
+**Acción preventiva:** En flujos de cobro externo, nunca marcar éxito en un catch genérico. Exigir evidencia explícita de aprobación (referencia de pasarela) antes de estados finales exitosos o efectos colaterales como inventario. Incluir este escenario en la suite de regresión de pedidos.
+
+### Mensaje a negocio
+
+Identificamos un fallo donde algunos pedidos aparecían como pagados aunque el cobro con la tarjeta no se había completado. Esto generaba diferencias entre lo que veía el sistema y lo que registraba Finanzas.
+
+Ya corregimos el comportamiento. A partir de ahora un pedido solo quedará como pagado cuando el proveedor de pagos confirme el cobro. Si el pago no se procesa, el pedido permanecerá pendiente y el inventario no se reducirá hasta que haya confirmación.
+
+Pueden seguir operando con normalidad. Recomendamos revisar pedidos pendientes recientes por si alguno requiere reintento de cobro con el cliente. No deberían volver a aparecer ventas marcadas como pagadas sin respaldo en conciliación.
+
+## Recursos consultados
+
+**Documentación oficial**
+- Microsoft Learn: EF Core (LINQ, ExecuteUpdate), ASP.NET Core, xUnit
+- PostgreSQL: UPDATE atómico
+- README y PRUEBA.md del repositorio
+
+**Herramientas**
+- Visual Studio Code (IDE), dotnet test, Swagger, Docker Compose, Git
+
+**IA (asistente)**
+- Consultas puntuales de sintaxis C# / EF Core y revisión de borradores de texto en HALLAZGOS.md
+- El diagnóstico, priorización, correcciones y pruebas los realicé yo con el código, logs y tickets como fuente principal

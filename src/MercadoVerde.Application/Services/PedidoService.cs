@@ -7,7 +7,8 @@ namespace MercadoVerde.Application.Services;
 
 public class PedidoService
 {
-    private const decimal TasaImpuesto = 0.13m; // IVA 13%
+    private const decimal TasaImpuesto = 0.13m;
+    private const decimal TopeDescuentoMaximo = 15.00m;
 
     private readonly ITiendaDbContext _db;
     private readonly InventarioService _inventario;
@@ -61,7 +62,17 @@ public class PedidoService
             // Validar vigencia del cupón
             if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
-                descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+                var descuentoCalculado = subtotal * (cupon.PorcentajeDescuento / 100m);
+                if (descuentoCalculado > TopeDescuentoMaximo)
+                {
+                    descuento = TopeDescuentoMaximo;
+                    pedido.NotaDescuento =
+                        $"Tope de descuento aplicado. Calculado: {descuentoCalculado:F2}, aplicado: {TopeDescuentoMaximo:F2}";
+                }
+                else
+                {
+                    descuento = descuentoCalculado;
+                }
             }
         }
 
