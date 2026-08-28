@@ -118,11 +118,17 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Corrección:** El impuesto se calcula sobre subtotal menos descuento. La vigencia del cupón se valida con DateTime.UtcNow consistente con la fecha almacenada en UTC.
 - **Regresiones / efectos colaterales:** Pedidos con cupón tendrán impuesto y total menores al valor incorrecto anterior. Cupones cerca de medianoche local dejan de aplicarse o rechazarse de forma inconsistente.
 
-### TICK-201 - Vendimos algo que no teníamos · commit `<hash>`
+### TICK-201 - Vendimos algo que no teníamos · commit `3b562bc`
 - **Síntoma:** Dos pedidos simultáneos del Monitor 24 dejaron el stock en -1 durante una campaña con tráfico alto.
 - **Causa raíz:** `InventarioService.cs:17-29` leía, validaba y escribía el stock sin operación atómica. Dos pedidos concurrentes podían descontar sobre el mismo valor de stock en memoria.
 - **Corrección:** Se añadió `IntentarDescontarStock` en `ProductoRepository` con un UPDATE atómico `Stock >= cantidad` en PostgreSQL. `InventarioService` delega el descuento al repositorio y falla si no se pudo descontar.
 - **Regresiones / efectos colaterales:** Bajo concurrencia alta un pedido puede quedar Pagado y fallar al descontar stock por agotamiento, lanzando error en lugar de dejar stock negativo. Comportamiento preferible para Logística.
+
+### TICK-204 - El reporte de ventas se cuelga · commit `<hash>`
+- **Síntoma:** El reporte de ventas tardaba casi un minuto y a veces expiraba antes de cargar cuando creció el volumen de pedidos.
+- **Causa raíz:** `ReporteService.cs:27-46` cargaba todos los pedidos del rango y luego por cada uno hacía dos consultas extra a LineasPedido y Clientes (patrón N+1).
+- **Corrección:** Se reemplazó el bucle por una sola proyección LINQ en EF Core que trae PedidoId, cliente, suma de cantidades y total en una consulta SQL.
+- **Regresiones / efectos colaterales:** El formato de respuesta del endpoint no cambia. Pedidos sin cliente siguen mostrando (desconocido). El tiempo de respuesta mejora de forma notable con muchos registros.
 
 ## Parte 4 — Tope de descuento
 - Dónde lo puse y por qué: ...
