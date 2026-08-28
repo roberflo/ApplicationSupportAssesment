@@ -62,6 +62,14 @@ public class PedidoService
             if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+
+                if (descuento > 15m)
+                {
+                    Console.WriteLine(
+                        $"Tope de descuento aplicado. Descuento calculado: {descuento:C}, descuento final: $15.00");
+
+                    descuento = 15m;
+                }
             }
         }
 
