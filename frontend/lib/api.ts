@@ -36,10 +36,10 @@ export async function obtenerReporteVentas(
   desde: string,
   hasta: string
 ): Promise<FilaReporte[]> {
-
+  const hastaFinDia = `${hasta}T23:59:59`;
 
   const res = await fetch(
-    `${API_BASE}/api/reportes/ventas?desde=${desde}&hasta=${hasta}`
+    `${API_BASE}/api/reportes/ventas?desde=${desde}&hasta=${hastaFinDia}`
   );
 
   if (!res.ok)
