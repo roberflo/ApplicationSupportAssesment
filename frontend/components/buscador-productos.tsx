@@ -119,8 +119,8 @@ useEffect(() => {
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
-                    {p.Stock} en stock
+                  <Badge variant={ p.Stock === 0? "warning" : p.Stock <= 2 ? "warning" : "success"}> {p.Stock <= 2 && p.Stock > 0
+                    ? `${p.Stock} stock bajo`: `${p.Stock} en stock`}
                   </Badge>
                 </div>
               ))}
