@@ -28,7 +28,7 @@ public class FixesEsperadosTests
     }
 
     private static PedidoService NuevoServicio(TiendaDbContext db, IPasarelaPagoService pasarela)
-        => new(db, new InventarioService(db), pasarela);
+        => new(db, new InventarioService(db, new ProductoRepository(db)), pasarela);
 
     // ====================================================================
     // TICK-202 — El impuesto debe calcularse sobre (subtotal - descuento)

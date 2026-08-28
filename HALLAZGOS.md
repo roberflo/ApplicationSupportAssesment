@@ -112,11 +112,17 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Corrección:** Se valida que el cupón exista antes de aplicar descuento. Si no existe se ignora con descuento 0. En el comprobante se usa un texto alternativo cuando el cliente no tiene email.
 - **Regresiones / efectos colaterales:** Cupones inválidos ya no detienen la venta. Comprobantes de clientes sin email muestran (sin email) en lugar de fallar.
 
-### TICK-202 - El cobro con cupón no cuadra · commit `<hash>`
+### TICK-202 - El cobro con cupón no cuadra · commit `fe40689`
 - **Síntoma:** Con BIENVENIDA10 el impuesto salía más alto que en la hoja de Finanzas y el total no cuadraba. La vigencia del cupón variaba según la hora del día.
 - **Causa raíz:** `PedidoService.cs:69` calculaba el IVA sobre el subtotal sin restar el descuento. `PedidoService.cs:62` comparaba FechaExpiracionUtc con DateTime.Now en lugar de DateTime.UtcNow.
 - **Corrección:** El impuesto se calcula sobre subtotal menos descuento. La vigencia del cupón se valida con DateTime.UtcNow consistente con la fecha almacenada en UTC.
 - **Regresiones / efectos colaterales:** Pedidos con cupón tendrán impuesto y total menores al valor incorrecto anterior. Cupones cerca de medianoche local dejan de aplicarse o rechazarse de forma inconsistente.
+
+### TICK-201 - Vendimos algo que no teníamos · commit `<hash>`
+- **Síntoma:** Dos pedidos simultáneos del Monitor 24 dejaron el stock en -1 durante una campaña con tráfico alto.
+- **Causa raíz:** `InventarioService.cs:17-29` leía, validaba y escribía el stock sin operación atómica. Dos pedidos concurrentes podían descontar sobre el mismo valor de stock en memoria.
+- **Corrección:** Se añadió `IntentarDescontarStock` en `ProductoRepository` con un UPDATE atómico `Stock >= cantidad` en PostgreSQL. `InventarioService` delega el descuento al repositorio y falla si no se pudo descontar.
+- **Regresiones / efectos colaterales:** Bajo concurrencia alta un pedido puede quedar Pagado y fallar al descontar stock por agotamiento, lanzando error en lugar de dejar stock negativo. Comportamiento preferible para Logística.
 
 ## Parte 4 — Tope de descuento
 - Dónde lo puse y por qué: ...

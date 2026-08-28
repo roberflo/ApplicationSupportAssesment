@@ -28,4 +28,24 @@ public class ProductoRepository : IProductoRepository
     }
 
     public Producto? ObtenerPorId(int id) => _db.Productos.FirstOrDefault(p => p.Id == id);
+
+    public bool IntentarDescontarStock(int productoId, int cantidad)
+    {
+        if (!_db.Database.IsRelational())
+        {
+            var producto = _db.Productos.FirstOrDefault(p => p.Id == productoId);
+            if (producto == null || producto.Stock < cantidad)
+                return false;
+
+            producto.Stock -= cantidad;
+            _db.SaveChanges();
+            return true;
+        }
+
+        var filas = _db.Productos
+            .Where(p => p.Id == productoId && p.Stock >= cantidad)
+            .ExecuteUpdate(setters => setters.SetProperty(p => p.Stock, p => p.Stock - cantidad));
+
+        return filas > 0;
+    }
 }
