@@ -106,6 +106,12 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Corrección:** Se reemplazó la consulta raw por LINQ con `Contains` sobre EF Core, que parametriza el término y mantiene la búsqueda sin distinguir mayúsculas.
 - **Regresiones / efectos colaterales:** Búsquedas normales como mouse siguen funcionando. Términos maliciosos ya no pueden alterar la consulta ni devolver el catálogo completo.
 
+### TICK-203 - Algunos pedidos truenan con error 500 · commit `<hash>`
+- **Síntoma:** POST /api/pedidos devolvía 500 con cupón PROMO50 inexistente o con el cliente 2 sin email registrado.
+- **Causa raíz:** `PedidoService.cs:62` accedía a propiedades del cupón sin validar null. `PedidoService.cs:110` llamaba ToUpper sobre Email nulo en GenerarLineaComprobante.
+- **Corrección:** Se valida que el cupón exista antes de aplicar descuento. Si no existe se ignora con descuento 0. En el comprobante se usa un texto alternativo cuando el cliente no tiene email.
+- **Regresiones / efectos colaterales:** Cupones inválidos ya no detienen la venta. Comprobantes de clientes sin email muestran (sin email) en lugar de fallar.
+
 ## Parte 4 — Tope de descuento
 - Dónde lo puse y por qué: ...
 - Cómo lo probaría: ...
