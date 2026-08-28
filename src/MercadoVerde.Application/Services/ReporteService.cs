@@ -20,31 +20,19 @@ public class ReporteService
         public decimal Total { get; set; }
     }
 
-    // Genera el reporte de ventas de un rango de fechas.
-    // En producción la tabla Pedidos tiene cientos de miles de filas.
     public List<FilaReporte> GenerarReporteVentas(DateTime desdeUtc, DateTime hastaUtc)
     {
-        var pedidos = _db.Pedidos
-            .Where(p => p.FechaUtc >= desdeUtc && p.FechaUtc <= hastaUtc)
-            .ToList();
-
-        var filas = new List<FilaReporte>();
-        foreach (var pedido in pedidos)
-        {
-            // Por cada pedido se vuelve a la base de datos a traer sus líneas
-            // y el nombre del cliente.
-            var lineas = _db.LineasPedido.Where(l => l.PedidoId == pedido.Id).ToList();
-            var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-
-            filas.Add(new FilaReporte
+        return (
+            from p in _db.Pedidos
+            where p.FechaUtc >= desdeUtc && p.FechaUtc <= hastaUtc
+            join c in _db.Clientes on p.ClienteId equals c.Id into clientes
+            from c in clientes.DefaultIfEmpty()
+            select new FilaReporte
             {
-                PedidoId = pedido.Id,
-                Cliente = cliente?.Nombre ?? "(desconocido)",
-                CantidadArticulos = lineas.Sum(l => l.Cantidad),
-                Total = pedido.Total
-            });
-        }
-
-        return filas;
+                PedidoId = p.Id,
+                Cliente = c != null ? c.Nombre : "(desconocido)",
+                CantidadArticulos = _db.LineasPedido.Where(l => l.PedidoId == p.Id).Sum(l => l.Cantidad),
+                Total = p.Total
+            }).ToList();
     }
 }
