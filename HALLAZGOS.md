@@ -100,7 +100,7 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Corrección:** Se reemplazó la asignación Pagado en el catch por Pendiente cuando la pasarela no responde. El descuento de stock y la generación del comprobante solo ocurren cuando Estado es Pagado, es decir cuando el cobro fue aprobado.
 - **Regresiones / efectos colaterales:** Los intentos con pasarela caída quedarán Pendiente en lugar de Pagado ficticio. El stock ya no baja en esos casos. Comportamiento esperado para Finanzas y Logística.
 
-### TICK-206 - El buscador hace cosas raras · commit `<hash>`
+### TICK-206 - El buscador hace cosas raras · commit `a8c2fa7`
 - **Síntoma:** Al buscar con comillas o payloads como `' OR 1=1 --` la API devolvía resultados incorrectos o lanzaba error. Seguridad reportó inyección SQL en el catálogo.
 - **Causa raíz:** `ProductoRepository.cs:23` el término del usuario se concatenaba directo en `FromSqlRaw` sin parametrizar.
 - **Corrección:** Se reemplazó la consulta raw por LINQ con `Contains` sobre EF Core, que parametriza el término y mantiene la búsqueda sin distinguir mayúsculas.
