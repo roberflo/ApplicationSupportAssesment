@@ -164,6 +164,7 @@ export function CrearPedidoForm() {
                   <span className="text-xs text-muted-foreground">Cantidad</span>
                   <Input
                     type="number"
+                    min={1}
                     value={linea.cantidad}
                     onChange={(e) =>
                       actualizarLinea(
