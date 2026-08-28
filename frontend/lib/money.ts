@@ -27,9 +27,11 @@ export function calcularTotalEstimado(
   porcentajeCupon: number
 ): number {
   const subtotal = calcularSubtotal(lineas);
-  const impuesto = subtotal * TASA_IMPUESTO;
   const descuento = subtotal * (porcentajeCupon / 100);
-  return subtotal + impuesto - descuento;
+  const subtotalConDescuento = subtotal - descuento;
+  const impuesto = subtotalConDescuento * TASA_IMPUESTO;
+
+return subtotalConDescuento + impuesto
 }
 
 // Formatea un monto para mostrarlo en la interfaz.
