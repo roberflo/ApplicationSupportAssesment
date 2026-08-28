@@ -106,11 +106,17 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 - **Corrección:** Se reemplazó la consulta raw por LINQ con `Contains` sobre EF Core, que parametriza el término y mantiene la búsqueda sin distinguir mayúsculas.
 - **Regresiones / efectos colaterales:** Búsquedas normales como mouse siguen funcionando. Términos maliciosos ya no pueden alterar la consulta ni devolver el catálogo completo.
 
-### TICK-203 - Algunos pedidos truenan con error 500 · commit `<hash>`
+### TICK-203 - Algunos pedidos truenan con error 500 · commit `3fdaf84`
 - **Síntoma:** POST /api/pedidos devolvía 500 con cupón PROMO50 inexistente o con el cliente 2 sin email registrado.
 - **Causa raíz:** `PedidoService.cs:62` accedía a propiedades del cupón sin validar null. `PedidoService.cs:110` llamaba ToUpper sobre Email nulo en GenerarLineaComprobante.
 - **Corrección:** Se valida que el cupón exista antes de aplicar descuento. Si no existe se ignora con descuento 0. En el comprobante se usa un texto alternativo cuando el cliente no tiene email.
 - **Regresiones / efectos colaterales:** Cupones inválidos ya no detienen la venta. Comprobantes de clientes sin email muestran (sin email) en lugar de fallar.
+
+### TICK-202 - El cobro con cupón no cuadra · commit `<hash>`
+- **Síntoma:** Con BIENVENIDA10 el impuesto salía más alto que en la hoja de Finanzas y el total no cuadraba. La vigencia del cupón variaba según la hora del día.
+- **Causa raíz:** `PedidoService.cs:69` calculaba el IVA sobre el subtotal sin restar el descuento. `PedidoService.cs:62` comparaba FechaExpiracionUtc con DateTime.Now en lugar de DateTime.UtcNow.
+- **Corrección:** El impuesto se calcula sobre subtotal menos descuento. La vigencia del cupón se valida con DateTime.UtcNow consistente con la fecha almacenada en UTC.
+- **Regresiones / efectos colaterales:** Pedidos con cupón tendrán impuesto y total menores al valor incorrecto anterior. Cupones cerca de medianoche local dejan de aplicarse o rechazarse de forma inconsistente.
 
 ## Parte 4 — Tope de descuento
 - Dónde lo puse y por qué: ...
