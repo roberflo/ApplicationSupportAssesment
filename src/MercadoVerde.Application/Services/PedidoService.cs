@@ -36,8 +36,15 @@ public class PedidoService
 
         // 1) Construir líneas y subtotal
         decimal subtotal = 0m;
+
+        if (dto.Lineas == null || !dto.Lineas.Any())
+            throw new InvalidOperationException(
+                "El pedido debe contener al menos un producto.");
+
         foreach (var l in dto.Lineas)
         {
+           
+
             var producto = _db.Productos.FirstOrDefault(p => p.Id == l.ProductoId);
             if (producto == null)
                 throw new InvalidOperationException($"Producto {l.ProductoId} no existe.");
