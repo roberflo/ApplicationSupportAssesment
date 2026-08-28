@@ -32,6 +32,12 @@ export function ReporteVentas() {
   const [pagina, setPagina] = useState(1);
 
   async function generar() {
+
+    if (desde > hasta) {
+      alert("La fecha desde no puede ser mayor que la fecha hasta.");
+      return;
+    }
+
     setCargando(true);
     const data = await obtenerReporteVentas(desde, hasta);
     setFilas(data);
