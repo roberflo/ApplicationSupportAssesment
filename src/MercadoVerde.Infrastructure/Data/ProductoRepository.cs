@@ -18,10 +18,14 @@ public class ProductoRepository : IProductoRepository
     // El término de búsqueda llega directamente desde la query string del usuario.
     public List<Producto> BuscarPorNombre(string termino)
     {
-        // Se arma la consulta SQL concatenando el texto recibido del usuario.
-        // (Búsqueda sin distinguir mayúsculas/minúsculas, como el catálogo público.)
-        var sql = "SELECT * FROM \"Productos\" WHERE \"Activo\" = true AND LOWER(\"Nombre\") LIKE '%" + termino.ToLower() + "%'";
-        return _db.Productos.FromSqlRaw(sql).ToList();
+        // Búsqueda por nombre sin distinguir mayúsculas y minúsculas.
+        // El término se envía parametrizado para evitar concatenarlo directamente al SQL.
+        var patron = $"%{termino.ToLower()}%";
+
+        return _db.Productos
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Productos\" WHERE \"Activo\" = true AND LOWER(\"Nombre\") LIKE {patron}")
+            .ToList();
     }
 
     public Producto? ObtenerPorId(int id) => _db.Productos.FirstOrDefault(p => p.Id == id);
