@@ -29,16 +29,31 @@ export function ReporteVentas() {
   const [hasta, setHasta] = useState("2026-06-02");
   const [filas, setFilas] = useState<FilaReporte[]>([]);
   const [cargando, setCargando] = useState(false);
+  const [pagina, setPagina] = useState(1);
 
   async function generar() {
+
+    if (desde > hasta) {
+      alert("La fecha desde no puede ser mayor que la fecha hasta.");
+      return;
+    }
+
     setCargando(true);
     const data = await obtenerReporteVentas(desde, hasta);
     setFilas(data);
+    setPagina(1);
     setCargando(false);
   }
 
   // Total general de todas las ventas del rango.
   const totalGeneral = filas.reduce((acc, f) => acc + f.Total, 0);
+  const filasPorPagina = 25;
+  const totalPaginas = Math.ceil(filas.length / filasPorPagina);
+
+const filasPagina = filas.slice(
+  (pagina - 1) * filasPorPagina,
+  pagina * filasPorPagina
+);
 
   return (
     <Card>
@@ -95,7 +110,7 @@ export function ReporteVentas() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filas.map((fila, index) => (
+                {filasPagina.map((fila, index) => (
                   <TableRow key={index}>
                     <TableCell className="font-medium">{fila.PedidoId}</TableCell>
                     <TableCell>{fila.Cliente}</TableCell>
@@ -109,6 +124,29 @@ export function ReporteVentas() {
                 ))}
               </TableBody>
             </Table>
+            {totalPaginas > 1 && (
+              <div className="flex items-center justify-between">
+                <Button
+                  variant="outline"
+                  disabled={pagina === 1}
+                  onClick={() => setPagina(pagina - 1)}
+                >
+                  Anterior
+                </Button>
+
+                <span className="text-sm text-muted-foreground">
+                  Página {pagina} de {totalPaginas}
+                </span>
+
+                <Button
+                  variant="outline"
+                  disabled={pagina === totalPaginas}
+                  onClick={() => setPagina(pagina + 1)}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            )}
           </>
         )}
       </CardContent>

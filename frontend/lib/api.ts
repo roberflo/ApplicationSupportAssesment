@@ -9,13 +9,14 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:5080";
 // Centraliza las llamadas a la API para el catálogo, los pedidos y los reportes.
 
 export async function buscarProductos(termino: string): Promise<Producto[]> {
-  try {
-    const res = await fetch(`${API_BASE}/api/productos/buscar?termino=${termino}`);
-    const data = await res.json();
-    return data as Producto[];
-  } catch {
-    return [];
-  }
+  const res = await fetch(
+    `${API_BASE}/api/productos/buscar?termino=${termino}`
+  );
+
+  if (!res.ok)
+    throw new Error("No se pudo consultar los productos.");
+
+  return (await res.json()) as Producto[];
 }
 
 export async function crearPedido(dto: CrearPedidoDto): Promise<Pedido> {
@@ -24,6 +25,10 @@ export async function crearPedido(dto: CrearPedidoDto): Promise<Pedido> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(dto),
   });
+
+  if (!res.ok)
+    throw new Error("No se pudo crear el pedido.");
+
   return (await res.json()) as Pedido;
 }
 
@@ -31,13 +36,14 @@ export async function obtenerReporteVentas(
   desde: string,
   hasta: string
 ): Promise<FilaReporte[]> {
-  try {
-    const res = await fetch(
-      `${API_BASE}/api/reportes/ventas?desde=${desde}&hasta=${hasta}`
-    );
-    const data = await res.json();
-    return data as FilaReporte[];
-  } catch {
-    return [];
-  }
+  const hastaFinDia = `${hasta}T23:59:59`;
+
+  const res = await fetch(
+    `${API_BASE}/api/reportes/ventas?desde=${desde}&hasta=${hastaFinDia}`
+  );
+
+  if (!res.ok)
+    throw new Error("No se pudo generar el reporte.");
+
+  return (await res.json()) as FilaReporte[];
 }

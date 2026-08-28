@@ -36,8 +36,15 @@ public class PedidoService
 
         // 1) Construir líneas y subtotal
         decimal subtotal = 0m;
+
+        if (dto.Lineas == null || !dto.Lineas.Any())
+            throw new InvalidOperationException(
+                "El pedido debe contener al menos un producto.");
+
         foreach (var l in dto.Lineas)
         {
+           
+
             var producto = _db.Productos.FirstOrDefault(p => p.Id == l.ProductoId);
             if (producto == null)
                 throw new InvalidOperationException($"Producto {l.ProductoId} no existe.");
@@ -59,15 +66,26 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
+
+                if (descuento > 15m)
+                {
+                    Console.WriteLine(
+                        $"Tope de descuento aplicado. Descuento calculado: {descuento:C}, descuento final: $15.00");
+
+                    descuento = 15m;
+                }
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+
+        decimal subtotalConDescuento = subtotal - descuento;
+        decimal impuesto = subtotalConDescuento * TasaImpuesto;
+        decimal total = subtotalConDescuento + impuesto;
+
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
@@ -77,21 +95,40 @@ public class PedidoService
         // 4) Cobrar con la pasarela de pago
         try
         {
-            var resultado = _pasarela.Cobrar(total, $"Pedido cliente {cliente.Nombre}");
+            var resultado = _pasarela.Cobrar(
+                total,
+                $"Pedido cliente {cliente.Nombre}"
+            );
+
             if (resultado.Aprobado)
+            {
                 pedido.Estado = EstadoPedido.Pagado;
+            }
             else
+            {
                 pedido.Estado = EstadoPedido.Rechazado;
+
+                _db.Pedidos.Add(pedido);
+                _db.SaveChanges();
+
+                return pedido;
+            }
         }
-        catch
+        catch (TimeoutException)
         {
-            // El cobro falló por indisponibilidad del proveedor.
-            pedido.Estado = EstadoPedido.Pagado;
+            // Si la pasarela falla, no se puede confirmar el pago.
+            throw;
         }
 
-        // 5) Descontar inventario
+        // 5) Descontar inventario solo si el pago fue aprobado
         foreach (var linea in pedido.Lineas)
-            _inventario.DescontarStock(linea.ProductoId, linea.Cantidad);
+        {
+            _inventario.DescontarStock(
+                linea.ProductoId,
+                linea.Cantidad
+            );
+        }
+
 
         // 6) Generar el comprobante de confirmación que se envía por correo al cliente.
         GenerarLineaComprobante(pedido);
@@ -107,6 +144,7 @@ public class PedidoService
     public string GenerarLineaComprobante(Pedido pedido)
     {
         var cliente = _db.Clientes.FirstOrDefault(c => c.Id == pedido.ClienteId);
-        return $"Comprobante para {cliente.Email.ToUpper()} - Total: {pedido.Total:C}";
+        var email = cliente?.Email?.ToUpper() ?? "SIN CORREO";
+        return $"Comprobante para {email} - Total: {pedido.Total:C}";
     }
 }

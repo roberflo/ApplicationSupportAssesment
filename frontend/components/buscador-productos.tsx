@@ -22,22 +22,50 @@ export function BuscadorProductos() {
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [buscado, setBuscado] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
 
   // Búsqueda "mientras escribes": se dispara con cada cambio del término para
   // que los resultados se sientan instantáneos.
-  useEffect(() => {
-    if (!termino) {
-      setResultados([]);
-      setBuscado(false);
-      return;
-    }
+useEffect(() => {
+  if (!termino) {
+    setResultados([]);
+    setBuscado(false);
+    setError("");
+    return;
+  }
+
+  let cancelado = false;
+
+  const temporizador = setTimeout(() => {
     setCargando(true);
-    buscarProductos(termino).then((productos) => {
-      setResultados(productos);
-      setBuscado(true);
-      setCargando(false);
-    });
-  }, [termino]);
+    setError("");
+
+    buscarProductos(termino)
+      .then((productos) => {
+        if (cancelado) return;
+
+        setResultados(productos);
+        setBuscado(true);
+      })
+      .catch(() => {
+        if (cancelado) return;
+
+        setResultados([]);
+        setBuscado(false);
+        setError("No se pudo conectar con la API.");
+      })
+      .finally(() => {
+        if (!cancelado)
+          setCargando(false);
+      });
+  }, 300);
+
+  return () => {
+    cancelado = true;
+    clearTimeout(temporizador);
+  };
+}, [termino]);
+
 
   async function ejecutarBusqueda() {
     setCargando(true);
@@ -72,12 +100,9 @@ export function BuscadorProductos() {
 
         {buscado && (
           <div className="space-y-4">
-            <p
-              className="text-sm text-muted-foreground"
-              dangerouslySetInnerHTML={{
-                __html: `Resultados para <strong>${termino}</strong> — ${resultados.length} producto(s).`,
-              }}
-            />
+            <p className="text-sm text-muted-foreground">
+              Resultados para <strong>{termino}</strong> — {resultados.length} producto(s).
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {resultados.map((p) => (
@@ -94,8 +119,8 @@ export function BuscadorProductos() {
                       {formatearMoneda(p.Precio)}
                     </p>
                   </div>
-                  <Badge variant={p.Stock > 0 ? "success" : "warning"}>
-                    {p.Stock} en stock
+                  <Badge variant={ p.Stock === 0? "warning" : p.Stock <= 2 ? "warning" : "success"}> {p.Stock <= 2 && p.Stock > 0
+                    ? `${p.Stock} stock bajo`: `${p.Stock} en stock`}
                   </Badge>
                 </div>
               ))}

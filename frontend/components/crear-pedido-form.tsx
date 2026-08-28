@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { crearPedido } from "@/lib/api";
@@ -43,6 +43,10 @@ export function CrearPedidoForm() {
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+  // Evita que dos clics rápidos envíen dos pedidos.
+  const enviandoRef = useRef(false);
+  const ultimoEnvioRef = useRef(0);
+
   function agregarLinea() {
     setLineas([...lineas, { productoId: 1, cantidad: 1, precioUnitario: 25.0 }]);
   }
@@ -67,17 +71,30 @@ export function CrearPedidoForm() {
   );
 
   async function enviar() {
-    setEnviando(true);
-    const creado = await crearPedido({
-      ClienteId: Number(clienteId),
-      CodigoCupon: codigoCupon || null,
-      Lineas: lineas.map((l) => ({
-        ProductoId: l.productoId,
-        Cantidad: l.cantidad,
-      })),
-    });
-    setPedido(creado);
-    setEnviando(false);
+    const ahora = Date.now();
+
+    if (enviandoRef.current || ahora - ultimoEnvioRef.current < 1000)
+    return;
+
+  ultimoEnvioRef.current = ahora;
+  enviandoRef.current = true;
+  setEnviando(true);
+
+    try {
+      const creado = await crearPedido({
+        ClienteId: Number(clienteId),
+        CodigoCupon: codigoCupon || null,
+        Lineas: lineas.map((l) => ({
+          ProductoId: l.productoId,
+          Cantidad: l.cantidad,
+        })),
+      });
+
+      setPedido(creado);
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
   }
 
   return (
@@ -147,6 +164,7 @@ export function CrearPedidoForm() {
                   <span className="text-xs text-muted-foreground">Cantidad</span>
                   <Input
                     type="number"
+                    min={1}
                     value={linea.cantidad}
                     onChange={(e) =>
                       actualizarLinea(
@@ -187,7 +205,14 @@ export function CrearPedidoForm() {
             </div>
           </div>
 
-          <Button onClick={enviar}>Confirmar y cobrar pedido</Button>
+          <Button
+            onClick={enviar}
+            disabled={enviando}
+          >
+            {enviando
+              ? "Procesando..."
+              : "Confirmar y cobrar pedido"}
+          </Button>
         </CardContent>
       </Card>
 
