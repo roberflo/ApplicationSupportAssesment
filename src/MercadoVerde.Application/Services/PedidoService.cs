@@ -59,15 +59,18 @@ public class PedidoService
             var cupon = _db.Cupones.FirstOrDefault(c => c.Codigo == dto.CodigoCupon);
 
             // Validar vigencia del cupón
-            if (cupon.FechaExpiracionUtc >= DateTime.Now && cupon.Activo)
+            if (cupon != null && cupon.FechaExpiracionUtc >= DateTime.UtcNow && cupon.Activo)
             {
                 descuento = subtotal * (cupon.PorcentajeDescuento / 100m);
             }
         }
 
         // 3) Calcular impuesto y total
-        decimal impuesto = subtotal * TasaImpuesto;
-        decimal total = subtotal - descuento + impuesto;
+
+        decimal subtotalConDescuento = subtotal - descuento;
+        decimal impuesto = subtotalConDescuento * TasaImpuesto;
+        decimal total = subtotalConDescuento + impuesto;
+
 
         pedido.Subtotal = subtotal;
         pedido.Descuento = descuento;
