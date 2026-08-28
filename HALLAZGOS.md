@@ -94,11 +94,17 @@ Los impuestos los calcula PedidoService directo, tiene una constante TasaImpuest
 
 ## Parte 3 — Correcciones
 
-### TICK-205 - Un pedido quedó Pagado pero el dinero nunca entró · commit `<hash>`
+### TICK-205 - Un pedido quedó Pagado pero el dinero nunca entró · commit `2c85744`
 - **Síntoma:** Conciliación encontró el pedido 1190 en estado Pagado sin referencia de pasarela. En el log no aparece la línea Cobro aprobado ref que sí tiene el pedido 1041 exitoso.
 - **Causa raíz:** `PedidoService.cs:86-90` el bloque catch asignaba Estado Pagado cuando la pasarela lanzaba excepción por timeout aunque el cobro no se completó.
 - **Corrección:** Se reemplazó la asignación Pagado en el catch por Pendiente cuando la pasarela no responde. El descuento de stock y la generación del comprobante solo ocurren cuando Estado es Pagado, es decir cuando el cobro fue aprobado.
 - **Regresiones / efectos colaterales:** Los intentos con pasarela caída quedarán Pendiente en lugar de Pagado ficticio. El stock ya no baja en esos casos. Comportamiento esperado para Finanzas y Logística.
+
+### TICK-206 - El buscador hace cosas raras · commit `<hash>`
+- **Síntoma:** Al buscar con comillas o payloads como `' OR 1=1 --` la API devolvía resultados incorrectos o lanzaba error. Seguridad reportó inyección SQL en el catálogo.
+- **Causa raíz:** `ProductoRepository.cs:23` el término del usuario se concatenaba directo en `FromSqlRaw` sin parametrizar.
+- **Corrección:** Se reemplazó la consulta raw por LINQ con `Contains` sobre EF Core, que parametriza el término y mantiene la búsqueda sin distinguir mayúsculas.
+- **Regresiones / efectos colaterales:** Búsquedas normales como mouse siguen funcionando. Términos maliciosos ya no pueden alterar la consulta ni devolver el catálogo completo.
 
 ## Parte 4 — Tope de descuento
 - Dónde lo puse y por qué: ...
